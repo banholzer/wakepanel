@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Drive a debug build of WakePanel over adb (emulator or device).
+#
+#   tools/panel.sh cmd --es sim walk          # send a debug command (see DebugCommandReceiver)
+#   tools/panel.sh dump                       # hub state (display, detector numbers, event log)
+#   tools/panel.sh power                      # wakefulness and brightness override from dumpsys
+#   tools/panel.sh shot out.png               # screenshot
+#   tools/panel.sh lux 300                    # set the emulator's light sensor
+set -euo pipefail
+ADB="${ADB:-adb}"
+PKG="${PKG:-de.patrick_banholzer.wakepanel.debug}"
+case "${1:-}" in
+  cmd) shift; "$ADB" shell am broadcast -a de.patrick_banholzer.wakepanel.debug.CMD -p "$PKG" -f 0x01000020 "$@" | sed -n 's/^Broadcast completed: result=0, data="\(.*\)/\1/p; /^[a-z]/p' ;;
+  dump) "$ADB" shell dumpsys activity service "$PKG/de.patrick_banholzer.wakepanel.sensing.SensorService" | sed -n '/display=/,$p' ;;
+  power) "$ADB" shell dumpsys power | grep -E 'mWakefulness=|mScreenBrightnessOverrideFromWindowManager|mHoldingDisplaySuspendBlocker' ;;
+  shot) "$ADB" exec-out screencap -p > "${2:-screen.png}" ;;
+  lux) "$ADB" emu sensor set light "$2" ;;
+  start) "$ADB" shell am start -n "$PKG/de.patrick_banholzer.wakepanel.ui.KioskActivity" ;;
+  *) sed -n '3,9p' "$0"; exit 1 ;;
+esac

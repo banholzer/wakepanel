@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Patrick Banholzer
+
+package de.patrick_banholzer.wakepanel.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.isVisible
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import de.patrick_banholzer.wakepanel.R
+import de.patrick_banholzer.wakepanel.WakePanelApp
+import de.patrick_banholzer.wakepanel.power.DisplayState
+import de.patrick_banholzer.wakepanel.sensing.SensorService
+import de.patrick_banholzer.wakepanel.settings.PanelSettings
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+
+/**
+ * The panel: a full-screen web view of the dashboard, a black overlay for the
+ * dimmed state, and the hidden corner gesture into the settings.
+ *
+ * The window keeps the screen on while visible, so Android never times out or
+ * dims it on its own; the idle timer in [de.patrick_banholzer.wakepanel.power.WakeController]
+ * decides instead.
+ */
+class KioskActivity : ComponentActivity() {
+    private val app get() = application as WakePanelApp
+    private lateinit var root: FrameLayout
+    private lateinit var web: PanelWebView
+    private lateinit var overlay: View
+    private lateinit var message: TextView
+    private val cornerTaps = CornerTapDetector()
+    private var loadedUrl: String? = null
+    private var settingsLaunchedForSetup = false
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            // Restart so the service runs as camera-type foreground service.
+            SensorService.stop(this)
+            SensorService.start(this)
+        }
+    }
+
+    // The overlay swallows touches on purpose (see below); it has no click to perform.
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        root = FrameLayout(this)
+        web = PanelWebView(this, onError = ::showMessage, onLoaded = { hideMessage() })
+        root.addView(web.view, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        message = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0xCC000000.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setPadding(48, 32, 48, 32)
+            visibility = View.GONE
+        }
+        root.addView(message, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        ))
+        overlay = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            contentDescription = getString(R.string.overlay_description)
+            // Swallow the waking touch so it does not press a button on the dashboard.
+            setOnTouchListener { _, _ -> true }
+        }
+        root.addView(overlay, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        setContentView(root)
+        hideSystemBars()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (web.canGoBack()) {
+                    web.goBack()
+                } else if (!app.settingsRepository.current.kioskLock) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(app.settingsRepository.settings.filterNotNull(), app.hub.displayState) { s, d -> s to d }
+                    .collect { (s, d) -> render(s, d) }
+            }
+        }
+        lifecycleScope.launch {
+            app.settingsRepository.settings.filterNotNull().collect { app.kiosk.apply(it) }
+        }
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_EXIT -> {
+                app.kiosk.suspend(this, app.settingsRepository.current)
+                SensorService.stop(this)
+                finishAndRemoveTask()
+            }
+            ACTION_RELOAD -> {
+                loadedUrl = null
+                app.settingsRepository.settings.value?.let { render(it, app.hub.displayState.value) }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (isFinishing) return
+        SensorService.start(this)
+        val s = app.settingsRepository.current
+        if (s.cameraWake && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+        app.settingsRepository.settings.value?.let { app.kiosk.enterIfWanted(this, it) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        web.persistCookies()
+        // The web view keeps running: no onPause(), so the dashboard stays live while dark.
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            // A gesture that starts on the dark panel only wakes it; it must not reach the
+            // dashboard (it would switch a light). Decide before waking: waking hides the
+            // overlay synchronously.
+            swallowGesture = app.hub.displayState.value == DisplayState.ASLEEP
+            app.hub.onUserActivity()
+            val corner = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, CORNER_DP, resources.displayMetrics)
+            if (cornerTaps.onTap(ev.x, ev.y, root.width, root.height, corner, SystemClock.elapsedRealtime())) {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        if (swallowGesture) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) swallowGesture = false
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private var swallowGesture = false
+
+    private fun render(s: PanelSettings, display: DisplayState) {
+        if (s.startUrl.isBlank()) {
+            if (!settingsLaunchedForSetup) {
+                settingsLaunchedForSetup = true
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        } else if (s.startUrl != loadedUrl) {
+            loadedUrl = s.startUrl
+            web.load(s.startUrl, s.allowInsecureTlsForStartHost)
+        } else {
+            web.allowInsecureTls = s.allowInsecureTlsForStartHost
+        }
+
+        val asleep = display == DisplayState.ASLEEP
+        overlay.visibility = if (asleep) View.VISIBLE else View.GONE
+        val lp = window.attributes
+        lp.screenBrightness = when {
+            asleep -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
+            s.brightnessPercent in 1..100 -> s.brightnessPercent / 100f
+            else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        window.attributes = lp
+    }
+
+    private fun showMessage(text: String) {
+        message.text = text
+        message.visibility = View.VISIBLE
+    }
+
+    private fun hideMessage() {
+        message.visibility = View.GONE
+    }
+
+    private fun hideSystemBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    /** Test and debug hook: whether the black overlay is showing. */
+    val isDimmed: Boolean get() = overlay.isVisible
+
+    companion object {
+        const val ACTION_EXIT = "de.patrick_banholzer.wakepanel.EXIT"
+        const val ACTION_RELOAD = "de.patrick_banholzer.wakepanel.RELOAD"
+        private const val CORNER_DP = 72f
+    }
+}

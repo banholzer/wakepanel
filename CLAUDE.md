@@ -1,0 +1,48 @@
+# WakePanel
+
+Android kiosk browser for wall tablets showing Home Assistant; the display
+wakes on presence (front camera, light sensor) and sleeps when idle.
+Open source, AGPL-3.0-only + CLA + commercial dual licensing (see
+COMMERCIAL.md, CLA.md). Package `de.patrick_banholzer.wakepanel` (debug: `.debug`).
+First target device: Samsung Galaxy Tab S6 Lite. Repo docs are in English;
+talk to the user in German.
+
+## Layout
+
+- `motion/` pure Kotlin detector + camera simulation (no Android). Detector
+  changes need a scenario in `sim/Scenarios.kt` and `ScenarioTest`.
+- `app/` Android app; `src/debug/` holds the adb control receiver.
+- `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`.
+- `tools/panel.sh` adb helper; `tools/mock-dashboard/` test page.
+
+## Build environment
+
+- JDK 17+ (21 recommended), e.g. via `org.gradle.java.home` in
+  `~/.gradle/gradle.properties`.
+- Android SDK: `~/Android/Sdk` (`local.properties`, not committed).
+  compileSdk 37.2 (current Compose needs it), targetSdk 36, minSdk 26.
+- Emulator AVD `wp34` (API 34 google_apis, 1920x1200, 2 GB RAM, emulated
+  front camera). Start it as a background task, never with `&` (the shell
+  kills it). 3 GB / 2560x1600 got OOM-killed: run `./gradlew --stop` after
+  builds while the emulator runs.
+- Never `pkill -f` with a pattern that also appears in your own command line.
+
+## Commands
+
+```sh
+./gradlew :motion:test                    # detector + simulation report (motion/build/sim)
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+# instrumented tests: see docs/testing.md (install APKs, am instrument)
+```
+
+## Gotchas found so far
+
+- `android:lockTaskMode="if_whitelisted"` auto-locks allowlisted apps; do not
+  use it. The package is allowlisted only while the kiosk setting is on.
+- Force-stopping the app while in lock task can leave `LOCKED` without a task;
+  reboot the emulator.
+- CameraX image timestamps do not match `SENSOR_TIMESTAMP`; exposure uses the
+  newest capture result.
+- A touch on the dark panel must be swallowed before waking (waking hides the
+  overlay synchronously).
+- `adb shell ... --es key ""` drops the empty value; the next flag becomes the value.

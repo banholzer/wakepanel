@@ -1,0 +1,62 @@
+# Architecture
+
+```
+                 ┌──────────────── app (Android) ────────────────────────────┐
+ front camera ──►│ CameraFrameSource ─┐                                       │
+ (CameraX,       │   (throttled,      │                                       │
+  Y plane only)  │    exposure meta)  ├─► DetectionPipeline ─► MotionDetector │◄── :motion (pure Kotlin)
+ simulated   ───►│ SyntheticFrameSource┘     (worker thread)                  │
+ camera (debug)  │                                │ events                    │
+ light sensor ──►│ AmbientLightMonitor ─► LuxLightDetector ──┤                │
+                 │                                           ▼                │
+ touch ─────────►│ KioskActivity ──────────────────────► PanelHub ◄── screen  │
+                 │   web view, dim overlay,                │  │     on/off    │
+                 │   corner gesture                        │  │  broadcasts   │
+                 │        ▲  displayState (StateFlow)      │  ▼               │
+                 │        └────────────────────────── WakeController         │
+                 │                                    (state machine)         │
+                 │                                         │                  │
+                 │                         ScreenPower: lockNow / wake lock   │
+                 │                         KioskPolicy: lock task, DO policies│
+                 └────────────────────────────────────────────────────────────┘
+```
+
+## Modules
+
+- **`:motion`** — plain Kotlin/JVM, no Android. `MotionDetector` (frames →
+  MOTION / LIGHT_ON / LIGHT_OFF), `LuxLightDetector`, `FrameThrottler`,
+  `BlockGrid`, and the simulation (`sim/SyntheticScene`, `Scenario`,
+  `Scenarios`) used by tests and by the debug build's simulated camera.
+- **`:app`** — the Android app.
+
+## Key classes (app)
+
+| Class | Role |
+|---|---|
+| `WakePanelApp` | Holds the singletons (settings, hub, kiosk policy) |
+| `settings/SettingsRepository` | DataStore-backed `PanelSettings` |
+| `power/WakeController` | Pure state machine AWAKE/ASLEEP: idle timer, detections, touch, external screen events |
+| `power/PanelHub` | Wires inputs to the controller on the main thread; exposes `displayState` and `diagnostics`; `dump()` for dumpsys |
+| `power/ScreenPower` | Real screen off (`DevicePolicyManager.lockNow`) and on (wake lock with `ACQUIRE_CAUSES_WAKEUP`) |
+| `sensing/SensorService` | Foreground service (type camera) holding the detection pipeline and a partial wake lock while the screen is off |
+| `sensing/CameraFrameSource` | CameraX `ImageAnalysis`, lowest AE fps range, ~320×240, exposure metadata via Camera2 interop |
+| `kiosk/KioskPolicy` | Lock task, device-owner policies, home-screen alias, suspend on exit |
+| `ui/KioskActivity` | Full-screen web view, dim overlay, swallows the waking touch, corner gesture |
+| `ui/SettingsActivity` | PIN gate, settings, live calibration view |
+
+## Threading
+
+- Detection runs on the frame source's worker thread; results reach the hub
+  through `StateFlow` (diagnostics) and `scope.launch(Dispatchers.Main)` (events).
+- All state machine calls happen on the main thread.
+- Settings changes and display-change suppression are handed to the worker
+  through volatile fields and applied at the next frame.
+
+## Display change suppression
+
+Every display transition records `lastDisplayChangeNanos`. The camera detector
+ignores events for 2.5 s after it (relearning the scene meanwhile), the light
+sensor detector likewise. Without this, a panel in a dark room would wake
+itself: switching the screen off makes the room darker, which looks like
+"light off" or motion. `ScenarioTest.displayTurningOffWithoutSuppressionWouldWakeItself`
+documents that loop.

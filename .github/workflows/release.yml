@@ -1,0 +1,38 @@
+# Prepared, not yet run. Builds a signed release APK for a version tag and
+# attaches it to a GitHub release. Needs these repository secrets:
+#   WAKEPANEL_KEYSTORE_BASE64   base64 of the release keystore
+#   WAKEPANEL_KEYSTORE_PASSWORD, WAKEPANEL_KEY_ALIAS, WAKEPANEL_KEY_PASSWORD
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Decode keystore
+        run: echo "${{ secrets.WAKEPANEL_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Test and build release
+        env:
+          WAKEPANEL_KEYSTORE: ${{ runner.temp }}/release.jks
+          WAKEPANEL_KEYSTORE_PASSWORD: ${{ secrets.WAKEPANEL_KEYSTORE_PASSWORD }}
+          WAKEPANEL_KEY_ALIAS: ${{ secrets.WAKEPANEL_KEY_ALIAS }}
+          WAKEPANEL_KEY_PASSWORD: ${{ secrets.WAKEPANEL_KEY_PASSWORD }}
+        run: ./gradlew :motion:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true

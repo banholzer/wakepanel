@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Home Assistant often runs on plain HTTP in the LAN, or with a certificate from
+  a private CA. Cleartext is allowed and user-installed CAs are trusted, so a
+  panel can reach http://homeassistant.local:8123 or a self-signed HTTPS setup.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" tools:ignore="AcceptsUserCertificates" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

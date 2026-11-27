@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A wall panel with an eye-shaped lens: the display that wakes when it sees you. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFE8EEF5"
+        android:pathData="M30,34h48a4,4 0,0 1,4 4v32a4,4 0,0 1,-4 4h-48a4,4 0,0 1,-4 -4v-32a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FF0F1720"
+        android:pathData="M33,41h42v26h-42z" />
+    <path
+        android:fillColor="#FF3FB6FF"
+        android:pathData="M40,54c4,-6 9,-9 14,-9s10,3 14,9c-4,6 -9,9 -14,9s-10,-3 -14,-9z" />
+    <path
+        android:fillColor="#FF0F1720"
+        android:pathData="M54,54m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path
+        android:fillColor="#FFE8EEF5"
+        android:pathData="M54,37.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0" />
+</vector>

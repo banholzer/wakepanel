@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Patrick Banholzer
+
+package de.patrick_banholzer.wakepanel.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+/** Persists [PanelSettings]. [settings] is null until the stored values have been read once. */
+class SettingsRepository(context: Context, scope: CoroutineScope) {
+    private val store = context.applicationContext.dataStore
+
+    val settings: StateFlow<PanelSettings?> = store.data
+        .map { fromPreferences(it) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The current settings, or defaults if not loaded yet. */
+    val current: PanelSettings get() = settings.value ?: PanelSettings()
+
+    suspend fun update(transform: (PanelSettings) -> PanelSettings) {
+        store.edit { prefs ->
+            val updated = transform(fromPreferences(prefs))
+            write(prefs, updated)
+        }
+    }
+
+    private object Keys {
+        val startUrl = stringPreferencesKey("start_url")
+        val insecureTls = booleanPreferencesKey("insecure_tls_start_host")
+        val idleTimeout = intPreferencesKey("idle_timeout_sec")
+        val screenOff = stringPreferencesKey("screen_off_method")
+        val brightness = intPreferencesKey("brightness_percent")
+        val cameraWake = booleanPreferencesKey("camera_wake")
+        val camera = stringPreferencesKey("camera")
+        val fps = intPreferencesKey("analysis_fps")
+        val sensitivity = intPreferencesKey("sensitivity")
+        val requiredFrames = intPreferencesKey("required_frames")
+        val windowMs = intPreferencesKey("window_ms")
+        val lightOnWakes = booleanPreferencesKey("light_on_wakes")
+        val lightOffAction = stringPreferencesKey("light_off_action")
+        val lightSensor = booleanPreferencesKey("light_sensor")
+        val kioskLock = booleanPreferencesKey("kiosk_lock")
+        val homeScreen = booleanPreferencesKey("home_screen")
+        val startOnBoot = booleanPreferencesKey("start_on_boot")
+        val pin = stringPreferencesKey("pin")
+        val frameSource = stringPreferencesKey("frame_source")
+    }
+
+    private fun fromPreferences(p: Preferences): PanelSettings {
+        val d = PanelSettings()
+        return PanelSettings(
+            startUrl = p[Keys.startUrl] ?: d.startUrl,
+            allowInsecureTlsForStartHost = p[Keys.insecureTls] ?: d.allowInsecureTlsForStartHost,
+            idleTimeoutSec = p[Keys.idleTimeout] ?: d.idleTimeoutSec,
+            screenOffMethod = enumOr(p[Keys.screenOff], d.screenOffMethod),
+            brightnessPercent = p[Keys.brightness] ?: d.brightnessPercent,
+            cameraWake = p[Keys.cameraWake] ?: d.cameraWake,
+            camera = enumOr(p[Keys.camera], d.camera),
+            analysisFps = p[Keys.fps] ?: d.analysisFps,
+            sensitivity = p[Keys.sensitivity] ?: d.sensitivity,
+            requiredFrames = p[Keys.requiredFrames] ?: d.requiredFrames,
+            windowMs = p[Keys.windowMs] ?: d.windowMs,
+            lightOnWakes = p[Keys.lightOnWakes] ?: d.lightOnWakes,
+            lightOffAction = enumOr(p[Keys.lightOffAction], d.lightOffAction),
+            useLightSensor = p[Keys.lightSensor] ?: d.useLightSensor,
+            kioskLock = p[Keys.kioskLock] ?: d.kioskLock,
+            homeScreen = p[Keys.homeScreen] ?: d.homeScreen,
+            startOnBoot = p[Keys.startOnBoot] ?: d.startOnBoot,
+            pin = p[Keys.pin] ?: d.pin,
+            frameSource = enumOr(p[Keys.frameSource], d.frameSource),
+        )
+    }
+
+    private fun write(p: androidx.datastore.preferences.core.MutablePreferences, s: PanelSettings) {
+        p[Keys.startUrl] = s.startUrl
+        p[Keys.insecureTls] = s.allowInsecureTlsForStartHost
+        p[Keys.idleTimeout] = s.idleTimeoutSec
+        p[Keys.screenOff] = s.screenOffMethod.name
+        p[Keys.brightness] = s.brightnessPercent
+        p[Keys.cameraWake] = s.cameraWake
+        p[Keys.camera] = s.camera.name
+        p[Keys.fps] = s.analysisFps
+        p[Keys.sensitivity] = s.sensitivity
+        p[Keys.requiredFrames] = s.requiredFrames
+        p[Keys.windowMs] = s.windowMs
+        p[Keys.lightOnWakes] = s.lightOnWakes
+        p[Keys.lightOffAction] = s.lightOffAction.name
+        p[Keys.lightSensor] = s.useLightSensor
+        p[Keys.kioskLock] = s.kioskLock
+        p[Keys.homeScreen] = s.homeScreen
+        p[Keys.startOnBoot] = s.startOnBoot
+        p[Keys.pin] = s.pin
+        p[Keys.frameSource] = s.frameSource.name
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
+}

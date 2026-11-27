@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!--
+          Debug builds only: lets adb drive the panel and the simulated camera, e.g.
+          adb shell am broadcast -a de.patrick_banholzer.wakepanel.debug.CMD -p de.patrick_banholzer.wakepanel.debug \
+              -\-es sim walk
+          The DUMP permission restricts senders to the shell and the system.
+        -->
+        <receiver
+            android:name="de.patrick_banholzer.wakepanel.debug.DebugCommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="de.patrick_banholzer.wakepanel.debug.CMD" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

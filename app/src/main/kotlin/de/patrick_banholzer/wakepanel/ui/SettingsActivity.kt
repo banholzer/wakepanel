@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Patrick Banholzer
+
+package de.patrick_banholzer.wakepanel.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewCompat
+import de.patrick_banholzer.wakepanel.BuildConfig
+import de.patrick_banholzer.wakepanel.R
+import de.patrick_banholzer.wakepanel.WakePanelApp
+import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
+import de.patrick_banholzer.wakepanel.power.DisplayState
+import de.patrick_banholzer.wakepanel.power.ScreenPower
+import de.patrick_banholzer.wakepanel.sensing.SensorService
+import de.patrick_banholzer.wakepanel.settings.PanelSettings
+import de.patrick_banholzer.wakepanel.settings.Pin
+import kotlinx.coroutines.launch
+
+/** PIN-gated settings, permissions and the live calibration view. */
+class SettingsActivity : ComponentActivity() {
+    private val app get() = application as WakePanelApp
+    private var permissionTick by mutableIntStateOf(0)
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            SensorService.stop(this)
+            SensorService.start(this)
+        }
+        permissionTick++
+    }
+
+    private val adminRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        permissionTick++
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                val settings by app.settingsRepository.settings.collectAsState()
+                val diagnostics by app.hub.diagnostics.collectAsState()
+                val s = settings ?: return@MaterialTheme
+                var unlocked by rememberSaveable { mutableStateOf(false) }
+                if (s.pin.isNotEmpty() && !unlocked) {
+                    PinScreen(
+                        onSubmit = { entered -> Pin.verify(entered, s.pin).also { if (it) unlocked = true } },
+                        onCancel = { finish() },
+                    )
+                } else {
+                    @Suppress("UNUSED_EXPRESSION")
+                    permissionTick // re-read status after permission dialogs
+                    SettingsScreen(
+                        settings = s,
+                        diagnostics = diagnostics,
+                        status = status(),
+                        actions = actions(s),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionTick++
+    }
+
+    private fun update(transform: (PanelSettings) -> PanelSettings) {
+        lifecycleScope.launch { app.settingsRepository.update(transform) }
+    }
+
+    private fun status(): SettingsStatus {
+        val power = ScreenPower(this)
+        val pm = getSystemService(PowerManager::class.java)
+        return SettingsStatus(
+            cameraGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+            adminActive = power.isAdminActive(),
+            deviceOwner = power.isDeviceOwner(),
+            batteryUnrestricted = pm.isIgnoringBatteryOptimizations(packageName),
+            webViewVersion = WebViewCompat.getCurrentWebViewPackage(this)?.let { "${it.packageName} ${it.versionName}" } ?: "?",
+            appVersion = BuildConfig.VERSION_NAME,
+            provisionCommand = "adb shell dpm set-device-owner $packageName/${AdminReceiver::class.java.name}",
+            debugBuild = BuildConfig.DEBUG,
+        )
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun actions(s: PanelSettings) = SettingsActions(
+        update = ::update,
+        setPin = { pin -> update { it.copy(pin = if (pin.isEmpty()) "" else Pin.hash(pin)) } },
+        requestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
+        requestAdmin = {
+            adminRequest.launch(
+                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, AdminReceiver.component(this))
+                    .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_description)),
+            )
+        },
+        removeAdmin = {
+            getSystemService(DevicePolicyManager::class.java).removeActiveAdmin(AdminReceiver.component(this))
+            permissionTick++
+        },
+        releaseOwner = {
+            app.kiosk.releaseDeviceOwner(s)
+            permissionTick++
+        },
+        requestBattery = {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri()),
+            )
+        },
+        testSleep = {
+            finish()
+            app.hub.command(DisplayState.ASLEEP)
+        },
+        reload = {
+            startActivity(Intent(this, KioskActivity::class.java).setAction(KioskActivity.ACTION_RELOAD))
+            finish()
+        },
+        back = { finish() },
+        exit = {
+            startActivity(
+                Intent(this, KioskActivity::class.java)
+                    .setAction(KioskActivity.ACTION_EXIT)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            )
+            finish()
+        },
+    )
+}

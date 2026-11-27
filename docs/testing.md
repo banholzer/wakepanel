@@ -1,0 +1,85 @@
+# Testing
+
+## 1. Detector on the JVM
+
+```sh
+./gradlew :motion:test
+```
+
+`ScenarioTest` runs 18 simulated situations through the detector at 3 fps and
+checks the outcome. `SimulationReport` renders `motion/build/sim/<scenario>.png`
+(thumbnails with changed blocks in red, timeline of changed fraction and
+brightness change, event markers) and `summary.md`. Look at these when
+changing the detector.
+
+The simulated camera (`SyntheticScene`) models: a textured room, illumination,
+auto exposure with gain limits, gamma-encoded luma with clipping, spatially
+correlated noise that grows with gain, rolling flicker bands, torn frames,
+moving objects, and the tablet's own screen light.
+
+## 2. App logic on the JVM
+
+```sh
+./gradlew :app:testDebugUnitTest
+```
+
+`WakeControllerTest` (idle, touch, motion, light rules, external screen
+events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping).
+
+## 3. Emulator
+
+One-time setup (what this repository was developed with):
+
+```sh
+sdkmanager "platform-tools" "emulator" "platforms;android-37.2" \
+           "system-images;android-34;google_apis;x86_64"
+avdmanager create avd -n wp34 -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+# in ~/.android/avd/wp34.avd/config.ini:
+#   hw.camera.front=emulated  hw.ramSize=2048  hw.lcd.width=1920  hw.lcd.height=1200  hw.lcd.density=240
+emulator -avd wp34 -no-window -no-audio -gpu swiftshader_indirect -camera-front emulated
+```
+
+On a 16 GB machine keep the AVD at 2 GB RAM and stop Gradle daemons while the
+emulator runs; at 3 GB and 2560×1600 the emulator was killed by the OOM killer.
+
+Instrumented tests (simulated camera; device owner for `KioskTest`):
+
+```sh
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r -t -g app/build/outputs/apk/debug/app-debug.apk
+adb install -r -t -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell dpm set-device-owner de.patrick_banholzer.wakepanel.debug/de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
+adb shell am instrument -w -r de.patrick_banholzer.wakepanel.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+`connectedDebugAndroidTest` also works, but tries to uninstall the app
+afterwards, which fails for a device owner.
+
+| Test | Checks |
+|---|---|
+| `DisplayPowerTest.idleDimsAndMotionWakes` | idle → overlay + brightness 0; walk-in → awake |
+| `…emptyRoomStaysDark` | no false wake for 10 s |
+| `…lightOffIsIgnoredAndLightOnWakes` / `…lightOffWakesWhenConfigured` | light rules |
+| `…displayOffDoesNotWakeItselfInDarkRoom` | feedback suppression |
+| `…realScreenOffWithDeviceAdminAndMotionWake` | `lockNow` really turns the screen off, detection keeps running, motion turns it on and the panel is in front |
+| `KioskTest.homeAndRecentsDoNotLeaveThePanel` | lock task holds |
+| `KioskTest.cornerGestureWithPinLeavesKiosk` | wrong PIN rejected, right PIN opens settings, exit ends lock task |
+
+Manual checks with `tools/panel.sh` (debug builds):
+
+```sh
+adb reverse tcp:8123 tcp:8123                 # serve tools/mock-dashboard on the host:
+(cd tools/mock-dashboard && python3 -m http.server 8123 --bind 127.0.0.1)
+tools/panel.sh cmd --es url http://127.0.0.1:8123/ --ei idle 15 --es source SYNTHETIC
+tools/panel.sh cmd --es sim walk               # person walks in
+tools/panel.sh lux 300                         # light sensor
+tools/panel.sh dump                            # state, detector numbers, event log
+tools/panel.sh power                           # wakefulness, brightness override
+```
+
+The mock dashboard counts button taps, which shows whether the touch that wakes
+the panel leaks through to the page (it must not).
+
+## What the emulator cannot tell us
+
+See [hardware-checklist.md](hardware-checklist.md).

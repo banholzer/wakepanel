@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!--
+  Stand-in for a Home Assistant dashboard in emulator tests: a live clock (shows
+  whether the page keeps running while the display is off), a counter in
+  localStorage (shows storage survives restarts, as HA's auth tokens must) and a
+  button that counts taps (shows whether the waking touch leaks through).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock dashboard</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111827; color: #e5e7eb; display: grid; place-items: center; height: 100vh; }
+  .card { background: #1f2937; border-radius: 16px; padding: 32px 48px; text-align: center; }
+  #clock { font-size: 96px; font-variant-numeric: tabular-nums; }
+  button { font-size: 32px; padding: 16px 32px; margin-top: 24px; border-radius: 12px; border: 0; background: #3b82f6; color: white; }
+  .small { color: #9ca3af; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="clock">--:--:--</div>
+  <div class="small">page loads: <span id="loads"></span> · ticks while hidden: <span id="hidden">0</span></div>
+  <button id="btn">Light: <span id="taps">0</span> taps</button>
+</div>
+<script>
+  const loads = Number(localStorage.getItem('loads') || 0) + 1;
+  localStorage.setItem('loads', loads);
+  document.getElementById('loads').textContent = loads;
+  let hidden = 0, taps = 0;
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+    if (document.hidden) document.getElementById('hidden').textContent = ++hidden;
+  }, 1000);
+  document.getElementById('btn').addEventListener('click', () => {
+    document.getElementById('taps').textContent = ++taps;
+    window.mockTaps = taps;
+  });
+</script>
+</body>
+</html>

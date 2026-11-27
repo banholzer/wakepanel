@@ -1,3 +1,148 @@
-# browser
+# WakePanel
 
-Custom web browser for Android (new, empty).
+A kiosk browser for Android wall tablets, built for Home Assistant dashboards.
+Its main feature: **the display turns off when nobody is around and wakes up
+when someone walks in or the light goes on**, using the front camera and the
+ambient light sensor. No motion sensor, no cloud, no extra hardware.
+
+> **Status: pre-alpha.** Everything below works in the Android emulator with a
+> simulated camera, and the detector is tested against simulated camera
+> streams. It has not yet run on real tablets. See
+> [docs/hardware-checklist.md](docs/hardware-checklist.md) for what still needs
+> real hardware.
+
+## Features
+
+- Full-screen web view for any dashboard URL (Home Assistant, or anything else).
+  Persistent login, automatic retry when the server is unreachable, recovery
+  when the renderer crashes, optional trust for a self-signed certificate of
+  the dashboard host only.
+- **Presence wake-up from the front camera**: a few low-resolution frames per
+  second (default 3), analysed on the device. Noise, flicker, auto exposure,
+  slow daylight changes and single-frame glitches do not count; a real change
+  in at least 2 frames within 1 second does (both configurable).
+- **Light switch detection** from the camera (exposure-corrected scene
+  brightness) and the ambient light sensor. "Light on" wakes the panel; for
+  "light off" you choose: ignore, wake, or turn the display off.
+- **Idle timeout** of your choice; the panel keeps the screen on while awake
+  (no system dimming) and switches off on its own schedule. Optional fixed
+  brightness instead of adaptive brightness.
+- **Two ways to turn the display off**: a black overlay at minimum backlight
+  (needs no rights) or really off through device admin. A touch on the dark
+  panel only wakes it; it does not press a button on the dashboard.
+- **Kiosk lock** (optional, behind a PIN): with device owner rights the panel
+  cannot be left (no home, recents or status bar); without them, Android screen
+  pinning and the home-screen option. A hidden gesture (5 taps in the
+  bottom-right corner) opens the settings.
+- Live calibration view: what the camera sees (as blocks), what changed, and
+  every number the detector uses, plus an event log.
+- English and German.
+
+## How the wake-up detection works
+
+The camera runs an analysis-only stream (no preview) at about 320×240 with the
+lowest frame-rate range it supports; frames beyond the analysis rate are
+dropped before they are copied. Only the luma (brightness) plane is used.
+
+1. The frame is averaged into a 32×24 block grid, which suppresses pixel noise.
+2. One global gain between the frame and the learned background is estimated
+   (median of block ratios). This absorbs auto exposure and light changes.
+3. Each block's residual is compared with a noise-adaptive threshold; isolated
+   changed blocks are ignored.
+4. A frame counts as changed when enough blocks changed (the sensitivity
+   setting). **Motion** needs N changed frames within a time window.
+5. Scene brightness is the linearised luma divided by exposure time × ISO
+   (when the camera reports them). A jump of one EV against a slow reference is
+   a **light switch**. Afterwards the detector relearns while auto exposure
+   settles.
+6. After each display on/off, detection pauses for 2.5 s: the screen's own
+   light changes what the camera sees, and would otherwise wake it again.
+
+The code is in [`motion/`](motion/), a plain Kotlin module with no Android
+dependency, tested against a simulated camera (see [Testing](#testing)).
+
+## Display off: methods and rights
+
+| Method | Display | Needs | Notes |
+|---|---|---|---|
+| Dim | Black overlay, backlight at minimum | nothing | Works everywhere; LCD backlight is dimmed, not off |
+| Device admin | Really off (`lockNow`) | Device admin, enabled in the settings | Woken by a wake lock; camera keeps running in a foreground service |
+| Device owner | Really off, plus full kiosk lock | `adb` provisioning once | Recommended for wall panels |
+
+"Automatic" uses device admin when it is enabled, else dimming.
+
+### Device owner provisioning
+
+Device owner can only be set on a device without accounts (factory reset, then
+skip the Google sign-in), once, over adb:
+
+```sh
+adb install wakepanel.apk
+adb shell dpm set-device-owner de.patrick_banholzer.wakepanel/.kiosk.AdminReceiver
+```
+
+The settings have a "Give up device owner" button to undo this without a reset.
+Turn the kiosk lock on in the settings; "Exit WakePanel" pauses it until the
+next restart.
+
+## Building
+
+Requirements: JDK 17+ (21 recommended), Android SDK with platform 37.2.
+
+```sh
+./gradlew :motion:test                 # detector tests + simulation report
+./gradlew :app:testDebugUnitTest       # app logic tests (JVM)
+./gradlew :app:assembleDebug           # debug APK (application id ...wakepanel.debug)
+./gradlew :app:assembleRelease         # release APK, signed if keystore.properties exists
+```
+
+Release signing reads `keystore.properties` in the project root (`storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`) or the environment variables
+`WAKEPANEL_KEYSTORE`, `WAKEPANEL_KEYSTORE_PASSWORD`, `WAKEPANEL_KEY_ALIAS`,
+`WAKEPANEL_KEY_PASSWORD`. Neither belongs in the repository.
+
+## Testing
+
+- **Detector** (`./gradlew :motion:test`): 18 simulated situations (empty room
+  for 10 minutes in daylight and darkness, a person walking in, standing still,
+  close occlusion, light on/off with and without exposure metadata, dimmer,
+  daylight ramp, glitches, flicker bands, a small moving object, the screen's
+  own light) with expected outcomes. `motion/build/sim/` gets a PNG per
+  scenario (frames with changed blocks, timeline of the detector) and a
+  `summary.md`.
+- **App logic** (`./gradlew :app:testDebugUnitTest`): idle/wake state machine,
+  settings gesture, PIN, settings mapping.
+- **Emulator** (`app/src/androidTest`): the whole loop on an emulator with the
+  simulated camera: idle → off, walk-in → on, light rules, no self-wake in a
+  dark room, real screen-off via device admin and wake via motion, kiosk lock
+  and the PIN exit. See [docs/testing.md](docs/testing.md).
+
+Debug builds have a simulated camera (settings → frame source) and an adb
+control channel (`tools/panel.sh`).
+
+## Privacy
+
+Camera frames are analysed in memory on the device and never stored or
+transmitted. The app talks only to the dashboard URL you configure. Details in
+[PRIVACY.md](PRIVACY.md).
+
+## License
+
+WakePanel is free software under the **GNU Affero General Public License v3.0**
+([LICENSE](LICENSE)). You may use, modify and distribute it, including
+commercially, under the AGPL's terms: whoever distributes it, or offers a
+modified version over a network, must provide the corresponding source code
+under the AGPL.
+
+For use where the AGPL's terms do not fit (for example a closed-source or
+rebranded product, or bundling with proprietary software), a **commercial
+license** is available. See [COMMERCIAL.md](COMMERCIAL.md).
+
+The name and logo are not covered by the code license; see
+[TRADEMARK.md](TRADEMARK.md).
+
+## Contributing
+
+Contributions are welcome. Because WakePanel is also offered under a commercial
+license, contributions need a signed Contributor License Agreement. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
