@@ -1,4 +1,4 @@
-# Prepared, not yet run. Builds a signed release APK for a version tag and
+# Builds a signed release APK for a version tag and
 # attaches it to a GitHub release. Needs these repository secrets:
 #   WAKEPANEL_KEYSTORE_BASE64   base64 of the release keystore
 #   WAKEPANEL_KEYSTORE_PASSWORD, WAKEPANEL_KEY_ALIAS, WAKEPANEL_KEY_PASSWORD
@@ -21,6 +21,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          # The default list contains 'tools', which cmdline-tools 16 no longer has.
+          packages: platform-tools platforms;android-37.2 build-tools;36.1.0
       - uses: gradle/actions/setup-gradle@v4
       - name: Decode keystore
         run: echo "${{ secrets.WAKEPANEL_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"

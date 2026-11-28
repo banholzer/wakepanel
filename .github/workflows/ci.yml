@@ -1,4 +1,3 @@
-# Prepared, not yet run: the repository has no GitHub remote yet.
 name: CI
 
 on:
@@ -16,6 +15,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          # The default list contains 'tools', which cmdline-tools 16 no longer has.
+          packages: platform-tools platforms;android-37.2 build-tools;36.1.0
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, lint, debug build
         run: ./gradlew :motion:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
