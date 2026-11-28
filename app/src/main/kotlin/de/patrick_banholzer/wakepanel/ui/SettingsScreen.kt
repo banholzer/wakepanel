@@ -125,6 +125,9 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             SwitchRow(stringResource(R.string.insecure_tls), stringResource(R.string.insecure_tls_hint), s.allowInsecureTlsForStartHost) { v ->
                 up { it.copy(allowInsecureTlsForStartHost = v) }
             }
+            SwitchRow(stringResource(R.string.pull_to_refresh), stringResource(R.string.pull_to_refresh_hint), s.pullToRefresh) { v ->
+                up { it.copy(pullToRefresh = v) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = actions.reload) { Text(stringResource(R.string.action_reload)) }
             }

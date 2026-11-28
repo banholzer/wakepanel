@@ -44,6 +44,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     private object Keys {
         val startUrl = stringPreferencesKey("start_url")
         val insecureTls = booleanPreferencesKey("insecure_tls_start_host")
+        val pullToRefresh = booleanPreferencesKey("pull_to_refresh")
         val idleTimeout = intPreferencesKey("idle_timeout_sec")
         val screenOff = stringPreferencesKey("screen_off_method")
         val brightness = intPreferencesKey("brightness_percent")
@@ -72,6 +73,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         return PanelSettings(
             startUrl = p[Keys.startUrl] ?: d.startUrl,
             allowInsecureTlsForStartHost = p[Keys.insecureTls] ?: d.allowInsecureTlsForStartHost,
+            pullToRefresh = p[Keys.pullToRefresh] ?: d.pullToRefresh,
             idleTimeoutSec = p[Keys.idleTimeout] ?: d.idleTimeoutSec,
             screenOffMethod = enumOr(p[Keys.screenOff], d.screenOffMethod),
             brightnessPercent = p[Keys.brightness] ?: d.brightnessPercent,
@@ -99,6 +101,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     private fun write(p: androidx.datastore.preferences.core.MutablePreferences, s: PanelSettings) {
         p[Keys.startUrl] = s.startUrl
         p[Keys.insecureTls] = s.allowInsecureTlsForStartHost
+        p[Keys.pullToRefresh] = s.pullToRefresh
         p[Keys.idleTimeout] = s.idleTimeoutSec
         p[Keys.screenOff] = s.screenOffMethod.name
         p[Keys.brightness] = s.brightnessPercent

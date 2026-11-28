@@ -54,6 +54,11 @@ talk to the user in German.
 - Update source on the build machine: `tools/updates.sh publish|serve|status`, files in
   `~/wakepanel-updates/`, served by the systemd user service
   `wakepanel-updates` (port 8765).
+- WebView follows the system font scale (text grows, HA's boxes do not):
+  `textZoom = 100` is set on purpose.
+- SwipeRefreshLayout records the gesture start only on an ACTION_DOWN it does
+  not reject; the JS touch state arrives later, so `pageTakesPullDown` answers
+  from native scroll only during the down event (`dispatchTouchDown`).
 - Silent self-update without device owner needs
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest plus "Install unknown
   apps"; the relaunch after it needs "Display over other apps" (otherwise

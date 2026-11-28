@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
@@ -40,7 +42,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The panel: a full-screen web view of the dashboard, a black overlay for the
- * dimmed state, and the hidden corner gesture into the settings.
+ * dimmed state, the hidden corner gesture into the settings, and pull to
+ * refresh (a second pull soon after also clears the cache).
  *
  * The window keeps the screen on while visible, so Android never times out or
  * dims it on its own; the idle timer in [de.patrick_banholzer.wakepanel.power.WakeController]
@@ -50,6 +53,9 @@ class KioskActivity : ComponentActivity() {
     private val app get() = application as WakePanelApp
     private lateinit var root: FrameLayout
     private lateinit var web: PanelWebView
+    private lateinit var swipe: SwipeRefreshLayout
+    private var lastPullMs = 0L
+    private val stopSpinner = Runnable { swipe.isRefreshing = false }
     private lateinit var overlay: View
     private lateinit var message: TextView
     private val cornerTaps = CornerTapDetector()
@@ -79,8 +85,21 @@ class KioskActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         root = FrameLayout(this)
-        web = PanelWebView(this, onError = ::showMessage, onLoaded = { hideMessage() })
-        root.addView(web.view, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        web = PanelWebView(
+            this,
+            onError = { showMessage(it); stopRefreshing() },
+            onLoaded = { hideMessage(); stopRefreshing() },
+        )
+        // The web view sits in its own holder: it is replaced there when its renderer
+        // dies, and SwipeRefreshLayout keeps a reference to its one child.
+        val webHolder = FrameLayout(this)
+        webHolder.addView(web.view, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        swipe = SwipeRefreshLayout(this).apply {
+            addView(webHolder, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            setOnChildScrollUpCallback { _, _ -> web.pageTakesPullDown() }
+            setOnRefreshListener(::onPull)
+        }
+        root.addView(swipe, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         message = TextView(this).apply {
             setTextColor(Color.WHITE)
             setBackgroundColor(0xCC000000.toInt())
@@ -199,6 +218,7 @@ class KioskActivity : ComponentActivity() {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) swallowGesture = false
             return true
         }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) return web.dispatchTouchDown { super.dispatchTouchEvent(ev) }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -217,6 +237,8 @@ class KioskActivity : ComponentActivity() {
             web.allowInsecureTls = s.allowInsecureTlsForStartHost
         }
 
+        swipe.isEnabled = s.pullToRefresh
+
         val asleep = display == DisplayState.ASLEEP
         overlay.visibility = if (asleep) View.VISIBLE else View.GONE
         val lp = window.attributes
@@ -226,6 +248,22 @@ class KioskActivity : ComponentActivity() {
             else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
         window.attributes = lp
+    }
+
+    private fun onPull() {
+        val now = SystemClock.elapsedRealtime()
+        val clearCache = lastPullMs != 0L && now - lastPullMs < HARD_RELOAD_WINDOW_MS
+        // A third pull starts over with a plain reload.
+        lastPullMs = if (clearCache) 0L else now
+        if (clearCache) Toast.makeText(this, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
+        swipe.removeCallbacks(stopSpinner)
+        swipe.postDelayed(stopSpinner, SPINNER_MAX_MS)
+        web.reload(clearCache)
+    }
+
+    private fun stopRefreshing() {
+        swipe.removeCallbacks(stopSpinner)
+        swipe.isRefreshing = false
     }
 
     private fun showMessage(text: String) {
@@ -251,5 +289,7 @@ class KioskActivity : ComponentActivity() {
         const val ACTION_EXIT = "de.patrick_banholzer.wakepanel.EXIT"
         const val ACTION_RELOAD = "de.patrick_banholzer.wakepanel.RELOAD"
         private const val CORNER_DP = 72f
+        private const val HARD_RELOAD_WINDOW_MS = 10_000L
+        private const val SPINNER_MAX_MS = 20_000L
     }
 }

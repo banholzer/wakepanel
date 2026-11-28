@@ -41,7 +41,8 @@
 | `sensing/SensorService` | Foreground service (type camera) holding the detection pipeline and a partial wake lock while the screen is off |
 | `sensing/CameraFrameSource` | CameraX `ImageAnalysis`, lowest AE fps range, ~320×240, exposure metadata via Camera2 interop |
 | `kiosk/KioskPolicy` | Lock task, device-owner policies, home-screen alias, suspend on exit |
-| `ui/KioskActivity` | Full-screen web view, dim overlay, swallows the waking touch, corner gesture |
+| `ui/KioskActivity` | Full-screen web view, dim overlay, swallows the waking touch, corner gesture, pull to refresh |
+| `ui/PanelWebView` | Web view setup (storage, retry, renderer recovery, text zoom fixed at 100 %), touch bridge that tells pull to refresh whether the page takes a downward drag |
 | `ui/SettingsActivity` | PIN gate, settings, live calibration view |
 | `update/Updater` | Self-update from an update source: `version.properties` + APK, SHA-256, `PackageInstaller` (silent as device owner), relaunch note for `BootReceiver` |
 

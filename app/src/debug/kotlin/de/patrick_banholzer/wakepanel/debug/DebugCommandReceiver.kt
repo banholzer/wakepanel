@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
  *   --es lightoff IGNORE|WAKE|SLEEP
  *   --ez camerawake <bool>      --ez lightsensor <bool>
  *   --ez kiosk <bool>           --ez home <bool>
+ *   --ez pull <bool>            (pull to refresh)
  *   --es pin <digits or empty>
  *   --es updateurl <url>        --ez autoupdate <bool>
  *   --ei updateinterval <min>   --ez updateawake <bool>
@@ -53,6 +54,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("home")) intent.getBooleanExtra("home", false).let { v -> changes += { it.copy(homeScreen = v) } }
         intent.getStringExtra("updateurl")?.let { v -> changes += { it.copy(updateUrl = v) } }
         if (intent.hasExtra("updateinterval")) intent.getIntExtra("updateinterval", 360).let { v -> changes += { it.copy(updateIntervalMin = v) } }
+        if (intent.hasExtra("pull")) intent.getBooleanExtra("pull", true).let { v -> changes += { it.copy(pullToRefresh = v) } }
         if (intent.hasExtra("updateawake")) intent.getBooleanExtra("updateawake", false).let { v -> changes += { it.copy(updateWhileAwake = v) } }
         if (intent.hasExtra("autoupdate")) intent.getBooleanExtra("autoupdate", true).let { v -> changes += { it.copy(autoUpdate = v) } }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }

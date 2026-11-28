@@ -15,6 +15,9 @@
     <string name="insecure_tls">Accept untrusted certificate of this host</string>
     <string name="insecure_tls_hint">For self-signed HTTPS in your LAN. Applies only to the dashboard host.</string>
     <string name="action_reload">Reload page</string>
+    <string name="pull_to_refresh">Pull down to reload</string>
+    <string name="pull_to_refresh_hint">Pull the page down from the top to reload it. Pull again within 10 seconds to also clear the cache (logins are kept).</string>
+    <string name="cache_cleared">Cache cleared, reloading</string>
     <string name="section_display">Display</string>
     <string name="idle_timeout">Turn display off after</string>
     <string name="never">Never</string>

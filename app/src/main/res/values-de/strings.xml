@@ -14,6 +14,9 @@
     <string name="insecure_tls">Unsicheres Zertifikat dieses Hosts akzeptieren</string>
     <string name="insecure_tls_hint">Für selbstsigniertes HTTPS im LAN. Gilt nur für den Dashboard-Host.</string>
     <string name="action_reload">Seite neu laden</string>
+    <string name="pull_to_refresh">Zum Neuladen herunterziehen</string>
+    <string name="pull_to_refresh_hint">Seite oben herunterziehen lädt sie neu. Ein zweites Ziehen innerhalb von 10 Sekunden leert auch den Cache (Anmeldungen bleiben erhalten).</string>
+    <string name="cache_cleared">Cache geleert, lade neu</string>
     <string name="section_display">Display</string>
     <string name="idle_timeout">Display ausschalten nach</string>
     <string name="never">Nie</string>

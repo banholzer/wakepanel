@@ -16,7 +16,11 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
 - Full-screen web view for any dashboard URL (Home Assistant, or anything else).
   Persistent login, automatic retry when the server is unreachable, recovery
   when the renderer crashes, optional trust for a self-signed certificate of
-  the dashboard host only.
+  the dashboard host only. Text keeps its size when the tablet's system font
+  is enlarged (only the text would grow, not the cards around it).
+- **Pull down to reload**; pull again within 10 seconds to also clear the
+  cache (the login is kept). It does not start inside a scrolled list or on a
+  slider.
 - **Presence wake-up from the front camera**: a few low-resolution frames per
   second (default 3), analysed on the device. Noise, flicker, auto exposure,
   slow daylight changes and single-frame glitches do not count; a real change

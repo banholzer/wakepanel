@@ -44,6 +44,16 @@ Settings → Battery → Background usage limits: add WakePanel to "Never
 sleeping apps", and make sure it is not under "Sleeping apps" or "Deep
 sleeping apps".
 
+## Google Play Protect
+
+Play Protect scans every app that does not come from the Play Store. It may
+call WakePanel potentially harmful (a debug-signed app that asks for device
+admin, overlay and installing updates looks like that to it) and then stops
+the update to show a warning. Updates are then no longer silent. For a test
+tablet: Play Store → profile picture → Play Protect → settings (gear) → turn
+off "Scan apps with Play Protect". This switches the scan off for every app on
+the tablet; turn it back on when the tablet no longer gets development builds.
+
 ## On the update source (computer)
 
 The tablet must reach it: on a machine with a firewall, allow the port from

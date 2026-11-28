@@ -107,6 +107,16 @@ Restore device owner afterwards for `KioskTest`:
 The mock dashboard counts button taps, which shows whether the touch that wakes
 the panel leaks through to the page (it must not).
 
+Pull to refresh, checked 2026-11-28 on the mock dashboard (each reload logs
+`WakePanel/Web: reload (clear cache: …)`): a pull on the card reloads, a
+second one within 10 s clears the cache; a downward drag on the scrolled list
+or on the slider (`touch-action: none`) does not; on the list at its top it
+does. `adb shell input swipe 500 300 500 900 600` is a pull on the card.
+
+Text size: with `adb shell settings put system font_scale 1.3` the Home
+Assistant login page looks the same as at 1.0 (before the fix the text grew
+and the boxes did not).
+
 ## What the emulator cannot tell us
 
 See [hardware-checklist.md](hardware-checklist.md).

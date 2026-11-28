@@ -34,6 +34,8 @@ data class PanelSettings(
     val startUrl: String = "",
     /** Proceed past TLS errors, but only for the host of [startUrl]. For self-signed LAN setups. */
     val allowInsecureTlsForStartHost: Boolean = false,
+    /** Pull down to reload; a second pull soon after also clears the web cache. */
+    val pullToRefresh: Boolean = true,
 
     /** Idle time before the display goes off; 0 = never. */
     val idleTimeoutSec: Int = 120,
