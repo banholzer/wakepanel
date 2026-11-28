@@ -7,6 +7,12 @@
 #   tools/panel.sh power                      # wakefulness and brightness override from dumpsys
 #   tools/panel.sh shot out.png               # screenshot
 #   tools/panel.sh lux 300                    # set the emulator's light sensor
+#   tools/panel.sh deploy [host:port]         # build the debug APK, install it and start the panel
+#
+# deploy over Wi-Fi: on the tablet, Developer options -> Wireless debugging -> "Pair
+# device with pairing code", then once `adb pair <ip>:<pair-port> <code>` here.
+# After that `tools/panel.sh deploy <ip>:<port>` (the port shown under Wireless
+# debugging; it changes after a reboot). With several devices, set ANDROID_SERIAL.
 set -euo pipefail
 ADB="${ADB:-adb}"
 PKG="${PKG:-de.patrick_banholzer.wakepanel.debug}"
@@ -17,5 +23,15 @@ case "${1:-}" in
   shot) "$ADB" exec-out screencap -p > "${2:-screen.png}" ;;
   lux) "$ADB" emu sensor set light "$2" ;;
   start) "$ADB" shell am start -n "$PKG/de.patrick_banholzer.wakepanel.ui.KioskActivity" ;;
-  *) sed -n '3,9p' "$0"; exit 1 ;;
+  deploy)
+    if [[ -n "${2:-}" ]]; then
+      "$ADB" connect "$2" | grep -q "connected to" || { echo "adb connect $2 failed" >&2; exit 1; }
+      export ANDROID_SERIAL="$2"
+    fi
+    cd "$(dirname "$0")/.."
+    ./gradlew -q :app:assembleDebug
+    # -d: a build from an older commit may have a lower versionCode than an update.
+    "$ADB" install -r -d -t app/build/outputs/apk/debug/app-debug.apk
+    "$ADB" shell am start -n "$PKG/de.patrick_banholzer.wakepanel.ui.KioskActivity" ;;
+  *) sed -n '3,15p' "$0"; exit 1 ;;
 esac

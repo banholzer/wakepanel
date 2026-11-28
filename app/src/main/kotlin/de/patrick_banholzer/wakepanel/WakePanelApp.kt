@@ -7,6 +7,7 @@ import android.app.Application
 import de.patrick_banholzer.wakepanel.kiosk.KioskPolicy
 import de.patrick_banholzer.wakepanel.power.PanelHub
 import de.patrick_banholzer.wakepanel.settings.SettingsRepository
+import de.patrick_banholzer.wakepanel.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 
@@ -19,11 +20,14 @@ class WakePanelApp : Application() {
         private set
     lateinit var kiosk: KioskPolicy
         private set
+    lateinit var updater: Updater
+        private set
 
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(this, scope)
         hub = PanelHub(this, settingsRepository, scope)
         kiosk = KioskPolicy(this)
+        updater = Updater(this, settingsRepository, hub, scope).also { it.start() }
     }
 }

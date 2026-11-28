@@ -85,6 +85,43 @@ The settings have a "Give up device owner" button to undo this without a reset.
 Turn the kiosk lock on in the settings; "Exit WakePanel" pauses it until the
 next restart.
 
+## Updates without touching the tablet
+
+Two ways, both set up once per tablet:
+
+- **During development, over Wi-Fi:** on the tablet, *Developer options →
+  Wireless debugging → Pair device with pairing code*, then once
+  `adb pair <ip>:<pair-port> <code>` on the computer. After that
+  `tools/panel.sh deploy <ip>:<port>` builds, installs and starts the debug
+  build. The port changes after a reboot.
+- **On the wall, self-update:** the panel checks an update source every
+  6 hours while its display is off, downloads a newer APK, checks its SHA-256
+  and installs it. As device owner Android installs it silently; afterwards the
+  panel comes back on its own, dark if it was dark. Without device owner,
+  Android asks for confirmation, so updates are only reported in the settings
+  ("Check and install now" installs with the confirmation dialog).
+
+An update source is any HTTP directory with the APK and a `version.properties`.
+`tools/updates.sh` makes one on your computer:
+
+```sh
+tools/updates.sh publish debug        # or: release (needs keystore.properties)
+tools/updates.sh serve                # http://<this-host>:8765/, keep it running
+tools/updates.sh status               # what is published, and the URL for the panel
+```
+
+Enter `http://<this-host>:8765/debug/` (or `/release/`) under *Settings →
+Updates*. Only an APK signed with the same key as the installed app installs:
+debug builds from one computer update each other, release builds need the
+same release key. A CI build is signed with another key and cannot update a
+locally built panel. Turn self-update off for store builds with
+`-Pwakepanel.selfUpdate=false` (Google Play does not allow apps that update
+themselves; the store build must also drop `REQUEST_INSTALL_PACKAGES`).
+
+`versionCode` is the number of minutes from 2026-01-01 to the last commit
+(`tools/updates.sh` uses the current time instead), so every publish is newer
+than the last.
+
 ## Building
 
 Requirements: JDK 17+ (21 recommended), Android SDK with platform 37.2.

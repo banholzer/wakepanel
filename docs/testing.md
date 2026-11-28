@@ -77,6 +77,23 @@ tools/panel.sh dump                            # state, detector numbers, event 
 tools/panel.sh power                           # wakefulness, brightness override
 ```
 
+Self-update (debug builds; the emulator AVD is device owner):
+
+```sh
+tools/panel.sh deploy                          # install the current build (commit-time versionCode)
+tools/updates.sh publish debug                 # a newer build into ~/wakepanel-updates/debug
+tools/updates.sh serve &                       # in another terminal or as a background task
+adb reverse tcp:8765 tcp:8765
+tools/panel.sh cmd --es updateurl http://127.0.0.1:8765/debug/ --es update check
+adb shell dumpsys package de.patrick_banholzer.wakepanel.debug | grep versionCode
+```
+
+Checked on 2026-11-28: silent install as device owner while dark and while
+awake; the panel comes back in front (also with kiosk lock on, LOCKED again)
+and dark if it was dark; the automatic check runs while the display is off; a
+wrong SHA-256 and an APK signed with another key are both rejected
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the installed version stays.
+
 The mock dashboard counts button taps, which shows whether the touch that wakes
 the panel leaks through to the page (it must not).
 

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# A local update source for WakePanel panels (see app/.../update/Updater.kt).
+#
+#   tools/updates.sh publish [debug|release]  # build, then publish APK + version.properties
+#   tools/updates.sh serve [port]             # serve the update directory over HTTP (default 8765)
+#   tools/updates.sh status                   # what is published, and the URL for the panel
+#
+# Panels must already run a build of the same variant signed with the same key:
+# debug builds are signed with this machine's ~/.android/debug.keystore, release
+# builds with keystore.properties. The directory is $WAKEPANEL_UPDATES
+# (default ~/wakepanel-updates), one subdirectory per variant.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DIR="${WAKEPANEL_UPDATES:-$HOME/wakepanel-updates}"
+PORT_DEFAULT=8765
+EPOCH=1767225600 # 2026-01-01T00:00:00Z, same as app/build.gradle.kts
+
+sdk_dir() {
+  local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+  if [[ -z "$sdk" && -f local.properties ]]; then sdk="$(sed -n 's/^sdk\.dir=//p' local.properties)"; fi
+  echo "${sdk:-$HOME/Android/Sdk}"
+}
+
+build_tool() {
+  local t
+  t="$(ls -d "$(sdk_dir)"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
+  [[ -n "$t" ]] || { echo "no Android build-tools found" >&2; exit 1; }
+  echo "${t%/}/$1"
+}
+
+publish() {
+  local variant="${1:-debug}"
+  case "$variant" in debug|release) ;; *) echo "variant must be debug or release" >&2; exit 1 ;; esac
+  # Minutes since 2026, like the commit-time default, but from now: uncommitted
+  # work gets a new code each time. Never lower than what is already published.
+  local code=$(( ($(date +%s) - EPOCH) / 60 ))
+  local out="$DIR/$variant"
+  local current=0
+  [[ -f "$out/version.properties" ]] && current="$(sed -n 's/^versionCode=//p' "$out/version.properties")"
+  if (( code <= current )); then
+    echo "versionCode $code is not above the published $current; wait a minute" >&2; exit 1
+  fi
+  local rev; rev="$(git rev-parse --short HEAD)"
+  [[ -n "$(git status --porcelain)" ]] && rev="$rev-dirty"
+  local name="0.1.0+$rev"
+  local task="assembleDebug"; [[ "$variant" == release ]] && task="assembleRelease"
+  ./gradlew -q ":app:$task" -Pwakepanel.versionCode="$code" -Pwakepanel.versionName="$name"
+
+  local apk="app/build/outputs/apk/$variant/app-$variant.apk"
+  if [[ ! -f "$apk" ]]; then
+    echo "$apk missing. A release build needs keystore.properties (see README, Building)." >&2; exit 1
+  fi
+  "$(build_tool apksigner)" verify "$apk" >/dev/null
+  local badging pkg vcode
+  badging="$("$(build_tool aapt2)" dump badging "$apk")"
+  badging="${badging%%$'\n'*}" # first line; no pipe into head, which breaks pipefail
+  pkg="$(sed -n "s/.*package: name='\([^']*\)'.*/\1/p" <<<"$badging")"
+  vcode="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<<"$badging")"
+  name="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$badging")" # with the variant's suffix
+  [[ "$vcode" == "$code" ]] || { echo "built versionCode $vcode, expected $code" >&2; exit 1; }
+
+  mkdir -p "$out"
+  local file="wakepanel-$code.apk"
+  cp "$apk" "$out/$file.tmp" && mv "$out/$file.tmp" "$out/$file"
+  # The APK is in place before the manifest that points to it.
+  cat > "$out/version.properties.tmp" <<EOF
+# Written by tools/updates.sh on $(date -Is)
+packageName=$pkg
+versionCode=$code
+versionName=$name
+apk=$file
+sha256=$(sha256sum "$out/$file" | cut -d' ' -f1)
+EOF
+  mv "$out/version.properties.tmp" "$out/version.properties"
+  # Keep the last three APKs.
+  ls -1t "$out"/wakepanel-*.apk | tail -n +4 | xargs -r rm --
+  echo "published $pkg $name ($code) in $out"
+}
+
+serve() {
+  local port="${1:-$PORT_DEFAULT}"
+  mkdir -p "$DIR"
+  status_url "$port"
+  exec python3 -m http.server "$port" --bind 0.0.0.0 --directory "$DIR"
+}
+
+status_url() {
+  local port="${1:-$PORT_DEFAULT}" ip
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  for v in debug release; do
+    if [[ -f "$DIR/$v/version.properties" ]]; then
+      echo "$v: $(sed -n 's/^versionName=//p' "$DIR/$v/version.properties") ($(sed -n 's/^versionCode=//p' "$DIR/$v/version.properties"))  ->  http://${ip:-<this-host>}:$port/$v/"
+    fi
+  done
+}
+
+case "${1:-}" in
+  publish) shift; publish "$@" ;;
+  serve) shift; serve "$@" ;;
+  status) shift; status_url "$@" ;;
+  *) sed -n '3,12p' "$0"; exit 1 ;;
+esac

@@ -62,6 +62,7 @@ import de.patrick_banholzer.wakepanel.settings.LightOffAction
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.settings.Pin
 import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
+import de.patrick_banholzer.wakepanel.update.UpdateState
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -75,6 +76,9 @@ data class SettingsStatus(
     val appVersion: String,
     val provisionCommand: String,
     val debugBuild: Boolean,
+    val selfUpdate: Boolean,
+    val versionCode: Long,
+    val update: UpdateState,
 )
 
 class SettingsActions(
@@ -89,6 +93,7 @@ class SettingsActions(
     val reload: () -> Unit,
     val back: () -> Unit,
     val exit: () -> Unit,
+    val checkUpdate: () -> Unit,
 )
 
 @Composable
@@ -110,7 +115,7 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             }
 
             Section(stringResource(R.string.section_dashboard))
-            UrlField(s.startUrl) { url -> up { it.copy(startUrl = url) } }
+            UrlField(s.startUrl, R.string.start_url, "http://homeassistant.local:8123/lovelace/0") { url -> up { it.copy(startUrl = url) } }
             SwitchRow(stringResource(R.string.insecure_tls), stringResource(R.string.insecure_tls_hint), s.allowInsecureTlsForStartHost) { v ->
                 up { it.copy(allowInsecureTlsForStartHost = v) }
             }
@@ -190,7 +195,26 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             }
             StatusRow(stringResource(R.string.status_battery), status.batteryUnrestricted)
             if (!status.batteryUnrestricted) OutlinedButton(onClick = actions.requestBattery) { Text(stringResource(R.string.action_battery)) }
-            Hint("WebView: ${status.webViewVersion} · WakePanel ${status.appVersion}")
+            Hint("WebView: ${status.webViewVersion} · WakePanel ${status.appVersion} (${status.versionCode})")
+
+            if (status.selfUpdate) {
+                Section(stringResource(R.string.section_updates))
+                Hint(stringResource(R.string.update_hint))
+                UrlField(s.updateUrl, R.string.update_url, "http://192.168.1.10:8765/release/", allowEmpty = true) { url ->
+                    up { it.copy(updateUrl = url) }
+                }
+                SwitchRow(
+                    stringResource(R.string.auto_update),
+                    stringResource(if (status.deviceOwner) R.string.auto_update_owner else R.string.auto_update_no_owner),
+                    s.autoUpdate,
+                ) { v -> up { it.copy(autoUpdate = v) } }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = actions.checkUpdate, enabled = s.updateUrl.isNotBlank()) {
+                        Text(stringResource(R.string.action_check_update))
+                    }
+                    Text(updateStateLabel(status.update))
+                }
+            }
 
             HorizontalDivider()
             ConfirmButton(stringResource(R.string.action_exit), stringResource(R.string.confirm_exit), actions.exit)
@@ -287,19 +311,31 @@ private fun BrightnessRow(percent: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun UrlField(current: String, onSave: (String) -> Unit) {
+private fun updateStateLabel(u: UpdateState): String = when (u) {
+    UpdateState.Idle -> ""
+    UpdateState.Checking -> R.string.update_checking.str()
+    is UpdateState.UpToDate -> R.string.update_up_to_date.str()
+    is UpdateState.Available -> stringResource(R.string.update_available, u.versionName)
+    is UpdateState.Installing -> stringResource(R.string.update_installing, u.versionName)
+    is UpdateState.WaitingForConfirmation -> stringResource(R.string.update_confirm, u.versionName)
+    is UpdateState.Failed -> stringResource(R.string.update_failed, u.reason)
+}
+
+@Composable
+private fun UrlField(current: String, label: Int, placeholder: String, allowEmpty: Boolean = false, onSave: (String) -> Unit) {
     var text by remember(current) { mutableStateOf(current) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            label = { Text(stringResource(R.string.start_url)) },
-            placeholder = { Text("http://homeassistant.local:8123/lovelace/0") },
+            label = { Text(stringResource(label)) },
+            placeholder = { Text(placeholder) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.weight(1f).testTag("url"),
+            modifier = Modifier.weight(1f).testTag("url:$label"),
         )
-        Button(onClick = { onSave(normaliseUrl(text)) }, enabled = text.isNotBlank() && text != current) {
+        val canSave = text != current && (text.isNotBlank() || allowEmpty)
+        Button(onClick = { onSave(if (text.isBlank()) "" else normaliseUrl(text)) }, enabled = canSave) {
             Text(stringResource(R.string.action_save))
         }
     }

@@ -14,6 +14,21 @@ val keystoreProps = Properties().apply {
 }
 fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
 
+// versionCode must grow with every build a panel should update to. Default: minutes
+// between 2026-01-01 and the last commit, so a commit always builds the same code.
+// tools/updates.sh passes -Pwakepanel.versionCode for builds of uncommitted work.
+val versionEpochSec = 1_767_225_600L // 2026-01-01T00:00:00Z
+val commitTimeSec: Long? = providers.exec {
+    commandLine("git", "log", "-1", "--format=%ct")
+    isIgnoreExitValue = true
+}.standardOutput.asText.orNull?.trim()?.toLongOrNull()
+val wakepanelVersionCode: Int = providers.gradleProperty("wakepanel.versionCode").orNull?.toInt()
+    ?: commitTimeSec?.let { ((it - versionEpochSec) / 60).toInt().coerceAtLeast(1) }
+    ?: 1
+// Self-update from a URL the user sets. Store builds must turn it off: Play does not
+// allow apps that update themselves, and F-Droid signs with its own key.
+val selfUpdate: Boolean = providers.gradleProperty("wakepanel.selfUpdate").orNull?.toBoolean() ?: true
+
 android {
     namespace = "de.patrick_banholzer.wakepanel"
     // Current AndroidX/Compose releases need the 37.2 SDK to compile against;
@@ -28,8 +43,9 @@ android {
         applicationId = "de.patrick_banholzer.wakepanel"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = wakepanelVersionCode
+        versionName = providers.gradleProperty("wakepanel.versionName").orNull ?: "0.1.0"
+        buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -46,3 +46,10 @@ talk to the user in German.
 - A touch on the dark panel must be swallowed before waking (waking hides the
   overlay synchronously).
 - `adb shell ... --es key ""` drops the empty value; the next flag becomes the value.
+- Clearing the lock-task allowlist while the task is locked makes Android end
+  the task (the panel closed when the kiosk was switched off). Leave lock task
+  first (`KioskActivity` does).
+- Self-update needs the same signing key: debug builds from one machine
+  (`~/.android/debug.keystore`) update each other; CI builds cannot update them.
+- Update source on the build machine: `tools/updates.sh publish|serve|status`, files in
+  `~/wakepanel-updates/`.

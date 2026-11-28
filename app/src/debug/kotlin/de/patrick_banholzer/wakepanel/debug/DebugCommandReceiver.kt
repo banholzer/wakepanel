@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
  *   --ez camerawake <bool>      --ez lightsensor <bool>
  *   --ez kiosk <bool>           --ez home <bool>
  *   --es pin <digits or empty>
+ *   --es updateurl <url>        --ez autoupdate <bool>
+ *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
  */
 class DebugCommandReceiver : BroadcastReceiver() {
@@ -47,16 +49,24 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("lightsensor")) intent.getBooleanExtra("lightsensor", true).let { v -> changes += { it.copy(useLightSensor = v) } }
         if (intent.hasExtra("kiosk")) intent.getBooleanExtra("kiosk", false).let { v -> changes += { it.copy(kioskLock = v) } }
         if (intent.hasExtra("home")) intent.getBooleanExtra("home", false).let { v -> changes += { it.copy(homeScreen = v) } }
+        intent.getStringExtra("updateurl")?.let { v -> changes += { it.copy(updateUrl = v) } }
+        if (intent.hasExtra("autoupdate")) intent.getBooleanExtra("autoupdate", true).let { v -> changes += { it.copy(autoUpdate = v) } }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }
 
+        // Runs after the settings changes below, so updateurl and check can come together.
+        val checkUpdate = intent.getStringExtra("update") == "check"
+        if (checkUpdate) result.appendLine("update check started (installed versionCode ${app.updater.installedVersionCode})")
+        result.appendLine("update state: ${app.updater.state.value}")
         result.append(app.hub.dump())
         if (changes.isEmpty()) {
+            if (checkUpdate) app.updater.checkNow()
             setResultData(result.toString())
             return
         }
         val pending = goAsync()
         app.scope.launch {
             app.settingsRepository.update { s -> changes.fold(s) { acc, f -> f(acc) } }
+            if (checkUpdate) app.updater.checkNow()
             pending.setResultData(result.append("settings updated\n").toString())
             pending.finish()
         }

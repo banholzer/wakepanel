@@ -43,6 +43,7 @@
 | `kiosk/KioskPolicy` | Lock task, device-owner policies, home-screen alias, suspend on exit |
 | `ui/KioskActivity` | Full-screen web view, dim overlay, swallows the waking touch, corner gesture |
 | `ui/SettingsActivity` | PIN gate, settings, live calibration view |
+| `update/Updater` | Self-update from an update source: `version.properties` + APK, SHA-256, `PackageInstaller` (silent as device owner), relaunch note for `BootReceiver` |
 
 ## Threading
 

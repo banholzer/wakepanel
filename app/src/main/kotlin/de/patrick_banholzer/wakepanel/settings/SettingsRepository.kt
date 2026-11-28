@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -29,6 +30,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
 
     /** The current settings, or defaults if not loaded yet. */
     val current: PanelSettings get() = settings.value ?: PanelSettings()
+
+    /** Reads the stored settings, including a write that [settings] has not shown yet. */
+    suspend fun load(): PanelSettings = fromPreferences(store.data.first())
 
     suspend fun update(transform: (PanelSettings) -> PanelSettings) {
         store.edit { prefs ->
@@ -57,6 +61,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val startOnBoot = booleanPreferencesKey("start_on_boot")
         val pin = stringPreferencesKey("pin")
         val frameSource = stringPreferencesKey("frame_source")
+        val updateUrl = stringPreferencesKey("update_url")
+        val autoUpdate = booleanPreferencesKey("auto_update")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -81,6 +87,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             startOnBoot = p[Keys.startOnBoot] ?: d.startOnBoot,
             pin = p[Keys.pin] ?: d.pin,
             frameSource = enumOr(p[Keys.frameSource], d.frameSource),
+            updateUrl = p[Keys.updateUrl] ?: d.updateUrl,
+            autoUpdate = p[Keys.autoUpdate] ?: d.autoUpdate,
         )
     }
 
@@ -104,6 +112,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.startOnBoot] = s.startOnBoot
         p[Keys.pin] = s.pin
         p[Keys.frameSource] = s.frameSource.name
+        p[Keys.updateUrl] = s.updateUrl
+        p[Keys.autoUpdate] = s.autoUpdate
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

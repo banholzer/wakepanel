@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Patrick Banholzer
+
+package de.patrick_banholzer.wakepanel.update
+
+import java.io.StringReader
+import java.net.URI
+import java.util.Properties
+
+/**
+ * What an update source offers: a `version.properties` file next to the APK.
+ *
+ * ```
+ * packageName=de.patrick_banholzer.wakepanel
+ * versionCode=480123
+ * versionName=0.1.0
+ * apk=wakepanel-480123.apk
+ * sha256=<hex>
+ * ```
+ *
+ * The SHA-256 only guards against truncated or mixed-up downloads. What protects
+ * the panel from a foreign APK is Android itself: an update installs only when it
+ * is signed with the same key as the installed app.
+ */
+data class UpdateManifest(
+    val packageName: String,
+    val versionCode: Long,
+    val versionName: String,
+    val apk: String,
+    val sha256: String,
+) {
+    /** The APK's URL, relative to the manifest's [manifestUrl]. */
+    fun apkUrl(manifestUrl: String): String = URI(manifestUrl).resolve(apk).toString()
+
+    /** True when this is an update for the installed app. */
+    fun isUpdateFor(installedPackage: String, installedVersionCode: Long): Boolean =
+        packageName == installedPackage && versionCode > installedVersionCode
+
+    companion object {
+        const val FILE_NAME = "version.properties"
+
+        /** The manifest URL for an update source: the base URL plus [FILE_NAME]. */
+        fun manifestUrl(sourceUrl: String): String {
+            val base = sourceUrl.trim().let { if (it.endsWith("/")) it else "$it/" }
+            return base + FILE_NAME
+        }
+
+        /** Parses a manifest; throws [IllegalArgumentException] when a field is missing or invalid. */
+        fun parse(text: String): UpdateManifest {
+            val p = Properties().apply { load(StringReader(text)) }
+            fun field(name: String): String =
+                p.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: throw IllegalArgumentException("$FILE_NAME: missing $name")
+            val code = field("versionCode").toLongOrNull()?.takeIf { it > 0 }
+                ?: throw IllegalArgumentException("$FILE_NAME: invalid versionCode")
+            val apk = field("apk")
+            require(!apk.contains('/') && !apk.contains('\\') && apk != "." && apk != "..") { "$FILE_NAME: apk must be a file next to it" }
+            val sha = field("sha256").lowercase()
+            require(sha.length == 64 && sha.all { it in '0'..'9' || it in 'a'..'f' }) { "$FILE_NAME: invalid sha256" }
+            return UpdateManifest(field("packageName"), code, field("versionName"), apk, sha)
+        }
+    }
+}
+
+/** When the panel looks for updates on its own. */
+object UpdatePolicy {
+    const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+
+    /**
+     * Automatic checks happen only while the display is off, so the restart after an
+     * update does not interrupt anyone; at most every [CHECK_INTERVAL_MS], and right
+     * away after the app starts ([lastCheckMs] null).
+     */
+    fun automaticCheckDue(nowMs: Long, lastCheckMs: Long?, displayAsleep: Boolean, enabled: Boolean): Boolean =
+        enabled && displayAsleep && (lastCheckMs == null || nowMs - lastCheckMs >= CHECK_INTERVAL_MS)
+}

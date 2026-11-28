@@ -80,4 +80,17 @@
     <string name="confirm_exit">Panel beenden und Anwesenheitserkennung stoppen? Die Kiosk-Sperre bleibt bis zum nächsten Neustart aus.</string>
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
+    <string name="section_updates">Updates</string>
+    <string name="update_hint">Das Panel kann sich selbst aktualisieren, aus einem Verzeichnis im Netz mit version.properties und der APK (tools/updates.sh). Es installiert nur Builds, die mit demselben Schlüssel signiert sind.</string>
+    <string name="update_url">URL der Update-Quelle</string>
+    <string name="auto_update">Automatische Updates</string>
+    <string name="auto_update_owner">Prüft alle 6 Stunden bei ausgeschaltetem Display und installiert ohne Rückfrage.</string>
+    <string name="auto_update_no_owner">Prüft alle 6 Stunden bei ausgeschaltetem Display. Ohne Device-Owner-Rechte fragt Android vor der Installation, daher werden Updates hier nur angezeigt.</string>
+    <string name="action_check_update">Jetzt prüfen und installieren</string>
+    <string name="update_checking">Prüfe…</string>
+    <string name="update_up_to_date">Aktuell</string>
+    <string name="update_available">Version %1$s ist verfügbar</string>
+    <string name="update_installing">Installiere %1$s, das Panel startet neu…</string>
+    <string name="update_confirm">Bitte die Installation von %1$s bestätigen</string>
+    <string name="update_failed">Update fehlgeschlagen: %1$s</string>
 </resources>

@@ -58,6 +58,11 @@ data class PanelSettings(
     val pin: String = "",
 
     val frameSource: FrameSourceKind = FrameSourceKind.CAMERA,
+
+    /** Update source: a directory URL with version.properties and the APK; empty = no updates. */
+    val updateUrl: String = "",
+    /** Check the update source while the display is off, and install silently as device owner. */
+    val autoUpdate: Boolean = true,
 ) {
     val detectionWanted: Boolean get() = cameraWake || useLightSensor
 

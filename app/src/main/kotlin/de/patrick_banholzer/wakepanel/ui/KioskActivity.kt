@@ -121,7 +121,12 @@ class KioskActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            app.settingsRepository.settings.filterNotNull().collect { app.kiosk.apply(it) }
+            app.settingsRepository.settings.filterNotNull().collect {
+                // Leave lock task before the allowlist is cleared: Android ends a locked
+                // task whose package loses its allowlisting, and the panel would close.
+                if (!it.kioskLock) app.kiosk.leave(this@KioskActivity)
+                app.kiosk.apply(it)
+            }
         }
         handleIntent(intent)
     }

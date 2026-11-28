@@ -33,6 +33,9 @@ cameras. These points depend on real hardware and are the next steps
    stability over days (renderer restarts are handled; check memory).
 10. **Kiosk** with device owner on One UI: lock task, status bar, keyguard,
     reboot autostart.
+11. **Self-update** on One UI: silent install as device owner, panel back in
+    front afterwards (and dark if it was dark), with the display really off
+    via `lockNow`. Wireless debugging deploy from the build machine.
 
 ## Device report template
 

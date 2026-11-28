@@ -35,6 +35,7 @@ import de.patrick_banholzer.wakepanel.power.ScreenPower
 import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.settings.Pin
+import de.patrick_banholzer.wakepanel.update.UpdateState
 import kotlinx.coroutines.launch
 
 /** PIN-gated settings, permissions and the live calibration view. */
@@ -60,6 +61,7 @@ class SettingsActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val settings by app.settingsRepository.settings.collectAsState()
                 val diagnostics by app.hub.diagnostics.collectAsState()
+                val update by app.updater.state.collectAsState()
                 val s = settings ?: return@MaterialTheme
                 var unlocked by rememberSaveable { mutableStateOf(false) }
                 if (s.pin.isNotEmpty() && !unlocked) {
@@ -73,7 +75,7 @@ class SettingsActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = s,
                         diagnostics = diagnostics,
-                        status = status(),
+                        status = status(update),
                         actions = actions(s),
                     )
                 }
@@ -90,7 +92,7 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { app.settingsRepository.update(transform) }
     }
 
-    private fun status(): SettingsStatus {
+    private fun status(update: UpdateState): SettingsStatus {
         val power = ScreenPower(this)
         val pm = getSystemService(PowerManager::class.java)
         return SettingsStatus(
@@ -102,6 +104,9 @@ class SettingsActivity : ComponentActivity() {
             appVersion = BuildConfig.VERSION_NAME,
             provisionCommand = "adb shell dpm set-device-owner $packageName/${AdminReceiver::class.java.name}",
             debugBuild = BuildConfig.DEBUG,
+            selfUpdate = BuildConfig.SELF_UPDATE,
+            versionCode = app.updater.installedVersionCode,
+            update = update,
         )
     }
 
@@ -139,6 +144,7 @@ class SettingsActivity : ComponentActivity() {
             finish()
         },
         back = { finish() },
+        checkUpdate = { app.updater.checkNow() },
         exit = {
             startActivity(
                 Intent(this, KioskActivity::class.java)

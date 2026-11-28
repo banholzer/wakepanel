@@ -81,4 +81,17 @@
     <string name="confirm_exit">Exit the panel and stop presence detection? The kiosk lock stays off until the next restart.</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
+    <string name="section_updates">Updates</string>
+    <string name="update_hint">The panel can update itself from a directory on your network that holds version.properties and the APK (tools/updates.sh). Only builds signed with the same key install.</string>
+    <string name="update_url">Update source URL</string>
+    <string name="auto_update">Automatic updates</string>
+    <string name="auto_update_owner">Checks every 6 hours while the display is off and installs silently.</string>
+    <string name="auto_update_no_owner">Checks every 6 hours while the display is off. Without device owner rights Android asks before installing, so updates are only reported here.</string>
+    <string name="action_check_update">Check and install now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Up to date</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_installing">Installing %1$s, the panel restarts…</string>
+    <string name="update_confirm">Confirm the installation of %1$s</string>
+    <string name="update_failed">Update failed: %1$s</string>
 </resources>
