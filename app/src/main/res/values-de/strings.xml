@@ -84,8 +84,8 @@
     <string name="update_hint">Das Panel kann sich selbst aktualisieren, aus einem Verzeichnis im Netz mit version.properties und der APK (tools/updates.sh). Es installiert nur Builds, die mit demselben Schlüssel signiert sind.</string>
     <string name="update_url">URL der Update-Quelle</string>
     <string name="auto_update">Automatische Updates</string>
-    <string name="auto_update_owner">Prüft bei ausgeschaltetem Display und installiert ohne Rückfrage (Device Owner).</string>
-    <string name="auto_update_no_owner">Prüft bei ausgeschaltetem Display. Ohne Device Owner fragt Android einmal: das erste Update mit „Jetzt prüfen und installieren“ bestätigen. Danach ist WakePanel selbst der Installer, und Updates laufen ohne Rückfrage (ab Android 12).</string>
+    <string name="auto_update_owner">Prüft im gewählten Abstand bei ausgeschaltetem Display und installiert ohne Rückfrage (Device Owner).</string>
+    <string name="auto_update_no_owner">Prüft im gewählten Abstand bei ausgeschaltetem Display. Ohne Device Owner laufen Updates ohne Rückfrage, sobald „Darf Updates installieren“ erlaubt ist (ab Android 12); sonst werden sie hier nur angezeigt.</string>
     <string name="action_check_update">Jetzt prüfen und installieren</string>
     <string name="update_checking">Prüfe…</string>
     <string name="update_up_to_date">Aktuell</string>
@@ -100,4 +100,7 @@
     <string name="status_overlay">Darf im Hintergrund starten</string>
     <string name="overlay_hint">Ohne Device Owner nötig, damit das Panel nach einem Neustart und nach einem Update von selbst wiederkommt (Android-Einstellung „Über anderen Apps einblenden“).</string>
     <string name="action_overlay">Start im Hintergrund erlauben</string>
+    <string name="status_install">Darf Updates installieren</string>
+    <string name="install_hint">Android-Einstellung „Unbekannte Apps installieren“ für WakePanel. Damit laufen Updates ohne Rückfrage (ab Android 12).</string>
+    <string name="action_install">Installieren von Updates erlauben</string>
 </resources>

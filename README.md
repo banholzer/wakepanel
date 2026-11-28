@@ -106,8 +106,10 @@ Two ways, both set up once per tablet:
   the dialog. For development, the settings offer a 5-minute interval and
   "also while the display is on".
 
-  A tablet does not need a factory reset for this: see
-  [docs/tablet-setup.md](docs/tablet-setup.md).
+  A tablet does not need a factory reset or a cable for this: install the APK
+  once from the update source's page in the tablet's browser, see
+  [docs/tablet-setup.md](docs/tablet-setup.md). Builds published by
+  `tools/updates.sh` have their update URL built in.
 
 An update source is any HTTP directory with the APK and a `version.properties`.
 `tools/updates.sh` makes one on your computer:

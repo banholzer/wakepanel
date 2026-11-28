@@ -109,6 +109,9 @@ class DisplayPowerTest {
         applySettings(baseSettings().copy(lightOffAction = LightOffAction.WAKE))
         Thread.sleep(3_000)
         app.hub.command(DisplayState.AWAKE)
+        // command() is asynchronous: without this wait the check below can pass on the
+        // old ASLEEP, and the command then wakes the panel during holds().
+        waitUntil("awake after command") { awake }
         waitUntil("asleep after idle timeout") { asleep }
         holds("no self-wake from the screen's own light", 8_000) { asleep }
         SimulationControl.perform("light_on")

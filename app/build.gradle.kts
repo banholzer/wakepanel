@@ -28,6 +28,10 @@ val wakepanelVersionCode: Int = providers.gradleProperty("wakepanel.versionCode"
 // Self-update from a URL the user sets. Store builds must turn it off: Play does not
 // allow apps that update themselves, and F-Droid signs with its own key.
 val selfUpdate: Boolean = providers.gradleProperty("wakepanel.selfUpdate").orNull?.toBoolean() ?: true
+// Set by tools/updates.sh: a published build knows where its updates come from,
+// and development builds check every 5 minutes, also while the display is on.
+val defaultUpdateUrl: String = providers.gradleProperty("wakepanel.updateUrl").orNull ?: ""
+val devUpdates: Boolean = providers.gradleProperty("wakepanel.devUpdates").orNull?.toBoolean() ?: false
 
 android {
     namespace = "de.patrick_banholzer.wakepanel"
@@ -46,6 +50,8 @@ android {
         versionCode = wakepanelVersionCode
         versionName = providers.gradleProperty("wakepanel.versionName").orNull ?: "0.1.0"
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
+        buildConfigField("String", "DEFAULT_UPDATE_URL", "\"${defaultUpdateUrl.replace("\"", "")}\"")
+        buildConfigField("boolean", "DEV_UPDATES", devUpdates.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -101,6 +101,7 @@ class SettingsActivity : ComponentActivity() {
             deviceOwner = power.isDeviceOwner(),
             batteryUnrestricted = pm.isIgnoringBatteryOptimizations(packageName),
             overlayAllowed = Settings.canDrawOverlays(this),
+            installAllowed = packageManager.canRequestPackageInstalls(),
             webViewVersion = WebViewCompat.getCurrentWebViewPackage(this)?.let { "${it.packageName} ${it.versionName}" } ?: "?",
             appVersion = BuildConfig.VERSION_NAME,
             provisionCommand = "adb shell dpm set-device-owner $packageName/${AdminReceiver::class.java.name}",
@@ -139,6 +140,9 @@ class SettingsActivity : ComponentActivity() {
         },
         requestOverlay = {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
+        },
+        requestInstall = {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri()))
         },
         testSleep = {
             finish()

@@ -74,6 +74,7 @@ data class SettingsStatus(
     val deviceOwner: Boolean,
     val batteryUnrestricted: Boolean,
     val overlayAllowed: Boolean,
+    val installAllowed: Boolean,
     val webViewVersion: String,
     val appVersion: String,
     val provisionCommand: String,
@@ -93,6 +94,7 @@ class SettingsActions(
     val releaseOwner: () -> Unit,
     val requestBattery: () -> Unit,
     val requestOverlay: () -> Unit,
+    val requestInstall: () -> Unit,
     val testSleep: () -> Unit,
     val reload: () -> Unit,
     val back: () -> Unit,
@@ -225,6 +227,11 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                     SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
                         up { it.copy(updateWhileAwake = v) }
                     }
+                }
+                StatusRow(stringResource(R.string.status_install), status.installAllowed)
+                if (!status.deviceOwner) Hint(stringResource(R.string.install_hint))
+                if (!status.installAllowed && !status.deviceOwner) {
+                    OutlinedButton(onClick = actions.requestInstall) { Text(stringResource(R.string.action_install)) }
                 }
                 Hint(stringResource(R.string.update_installer, status.installer ?: "adb"))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

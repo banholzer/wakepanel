@@ -85,8 +85,8 @@
     <string name="update_hint">The panel can update itself from a directory on your network that holds version.properties and the APK (tools/updates.sh). Only builds signed with the same key install.</string>
     <string name="update_url">Update source URL</string>
     <string name="auto_update">Automatic updates</string>
-    <string name="auto_update_owner">Checks while the display is off and installs silently (device owner).</string>
-    <string name="auto_update_no_owner">Checks while the display is off. Without device owner, Android asks once: install the first update with \"Check and install now\". From then on WakePanel is its own installer and updates install silently (Android 12 and later).</string>
+    <string name="auto_update_owner">Checks at the chosen interval while the display is off and installs silently (device owner).</string>
+    <string name="auto_update_no_owner">Checks at the chosen interval while the display is off. Without device owner, updates install without asking once \"May install updates\" is allowed (Android 12 and later); otherwise they are only reported here.</string>
     <string name="action_check_update">Check and install now</string>
     <string name="update_checking">Checking…</string>
     <string name="update_up_to_date">Up to date</string>
@@ -101,4 +101,7 @@
     <string name="status_overlay">May start in the background</string>
     <string name="overlay_hint">Needed without device owner, so the panel comes back by itself after a restart and after an update (Android setting \"Display over other apps\").</string>
     <string name="action_overlay">Allow starting in the background</string>
+    <string name="status_install">May install updates</string>
+    <string name="install_hint">Android setting \"Install unknown apps\" for WakePanel. With it, updates install without asking (Android 12 and later).</string>
+    <string name="action_install">Allow installing updates</string>
 </resources>

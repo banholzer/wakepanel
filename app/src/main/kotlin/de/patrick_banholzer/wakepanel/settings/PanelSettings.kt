@@ -3,6 +3,7 @@
 
 package de.patrick_banholzer.wakepanel.settings
 
+import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.motion.MotionConfig
 
 /** How the display is switched off when the panel goes idle. */
@@ -60,13 +61,13 @@ data class PanelSettings(
     val frameSource: FrameSourceKind = FrameSourceKind.CAMERA,
 
     /** Update source: a directory URL with version.properties and the APK; empty = no updates. */
-    val updateUrl: String = "",
+    val updateUrl: String = BuildConfig.DEFAULT_UPDATE_URL,
     /** Check the update source while the display is off, and install silently as device owner. */
     val autoUpdate: Boolean = true,
     /** Minutes between automatic checks, see [de.patrick_banholzer.wakepanel.update.UpdatePolicy.INTERVALS_MIN]. */
-    val updateIntervalMin: Int = 360,
+    val updateIntervalMin: Int = if (BuildConfig.DEV_UPDATES) 5 else 360,
     /** Also check and install while the display is on (development: every change arrives quickly). */
-    val updateWhileAwake: Boolean = false,
+    val updateWhileAwake: Boolean = BuildConfig.DEV_UPDATES,
 ) {
     val detectionWanted: Boolean get() = cameraWake || useLightSensor
 
