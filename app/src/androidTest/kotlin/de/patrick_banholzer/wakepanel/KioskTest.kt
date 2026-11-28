@@ -14,13 +14,13 @@ import androidx.test.uiautomator.Until
 import de.patrick_banholzer.wakepanel.PanelTestSupport.app
 import de.patrick_banholzer.wakepanel.PanelTestSupport.applySettings
 import de.patrick_banholzer.wakepanel.PanelTestSupport.baseSettings
+import de.patrick_banholzer.wakepanel.PanelTestSupport.found
 import de.patrick_banholzer.wakepanel.PanelTestSupport.shell
 import de.patrick_banholzer.wakepanel.PanelTestSupport.waitUntil
 import de.patrick_banholzer.wakepanel.settings.Pin
 import de.patrick_banholzer.wakepanel.ui.KioskActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,14 +75,14 @@ class KioskTest {
         val h = device.displayHeight
         repeat(5) { device.click(w - 20, h - 20) }
         val pinField = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
-        assertNotNull("PIN screen shown", pinField)
+        found("PIN screen shown", pinField)
         // A wrong PIN keeps the settings closed.
         pinField.text = "1111"
         device.findObject(By.text("Unlock")).click()
-        assertNotNull("wrong PIN rejected", device.wait(Until.findObject(By.text("Wrong PIN")), 3_000))
+        found("wrong PIN rejected", device.wait(Until.findObject(By.text("Wrong PIN")), 3_000))
         device.findObject(By.clazz("android.widget.EditText")).text = "2468"
         device.findObject(By.text("Unlock")).click()
-        assertNotNull("settings open", device.wait(Until.findObject(By.text("WakePanel settings")), 5_000))
+        found("settings open", device.wait(Until.findObject(By.text("WakePanel settings")), 15_000))
 
         // Scroll step by step: scrollUntil gives up early on long Compose pages.
         var exit = device.findObject(By.text("Exit WakePanel"))
@@ -91,14 +91,14 @@ class KioskTest {
             device.findObject(By.scrollable(true)).scroll(Direction.DOWN, 0.8f)
             exit = device.findObject(By.text("Exit WakePanel"))
         }
-        assertNotNull("exit button", exit)
+        found("exit button", exit)
         // A tap during the scroll fling only stops the fling: let the list settle first.
         Thread.sleep(1_000)
         device.waitForIdle()
         val exitButton = By.clickable(true).hasDescendant(By.text("Exit WakePanel"))
         device.findObject(exitButton).click()
         // The confirmation dialog is its own window; its confirm button repeats the label.
-        assertNotNull("confirmation dialog", device.wait(Until.findObject(By.textStartsWith("Exit the panel")), 5_000))
+        found("confirmation dialog", device.wait(Until.findObject(By.textStartsWith("Exit the panel")), 5_000))
         device.findObject(By.clickable(true).hasDescendant(By.text("Exit WakePanel"))).click()
         waitUntil("lock task ended") { am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE }
     }

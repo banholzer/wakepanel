@@ -50,11 +50,27 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_tablet
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-front emulated
+          cores: 4
+          ram-size: 2048M
+          # Same size as the local AVD; pixel_tablet's 2560x1600 is slow with software GPU.
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-front emulated -skin 1920x1200
+          # Each line runs on its own; failures are captured, the result is checked below.
           script: |
             ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
             adb install -r -t -g app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell dpm set-device-owner de.patrick_banholzer.wakepanel.debug/de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
-            adb shell am instrument -w -r de.patrick_banholzer.wakepanel.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
-            grep -q '^OK (' instrument.log
+            adb shell am instrument -w -r de.patrick_banholzer.wakepanel.debug.test/androidx.test.runner.AndroidJUnitRunner > instrument.log || true
+            mkdir -p test-failures && adb pull /data/local/tmp/wakepanel-test test-failures/ || true
+      - name: Test result
+        run: |
+          cat instrument.log
+          grep -q '^OK (' instrument.log
+      - name: Failure screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-failures
+          path: |
+            instrument.log
+            test-failures/

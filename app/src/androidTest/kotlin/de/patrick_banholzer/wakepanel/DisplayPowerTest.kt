@@ -42,10 +42,15 @@ class DisplayPowerTest {
         shell("input keyevent KEYCODE_WAKEUP")
         applySettings(baseSettings())
         scenario = ActivityScenario.launch(KioskActivity::class.java)
+        // command() is asynchronous: wait for it, or a test may see the previous test's
+        // ASLEEP and only then get woken by this command.
         app.hub.command(DisplayState.AWAKE)
+        waitUntil("awake after start") { awake }
         waitUntil("simulated camera running") { SimulationControl.scene != null }
-        // Let the detector warm up before the first scenario.
-        waitUntil("detector warmed up") { app.hub.diagnostics.value.framesAnalysed > 8 }
+        // Let the detector warm up before the first scenario. The counter carries over
+        // from earlier tests, so count frames from here.
+        val start = app.hub.diagnostics.value.framesAnalysed
+        waitUntil("detector warmed up", 20_000) { app.hub.diagnostics.value.framesAnalysed >= start + 6 }
     }
 
     @After

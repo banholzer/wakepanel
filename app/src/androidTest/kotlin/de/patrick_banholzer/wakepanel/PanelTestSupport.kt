@@ -45,15 +45,35 @@ object PanelTestSupport {
             if (condition()) return
             SystemClock.sleep(100)
         }
-        fail("timed out after $timeoutMs ms waiting for: $what\n${app.hub.dump()}")
+        failWithCapture("timed out after $timeoutMs ms waiting for: $what\n${app.hub.dump()}")
     }
 
     /** Asserts [condition] stays true for [durationMs]. */
     fun holds(what: String, durationMs: Long, condition: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + durationMs
         while (SystemClock.elapsedRealtime() < end) {
-            if (!condition()) fail("no longer true: $what\n${app.hub.dump()}")
+            if (!condition()) failWithCapture("no longer true: $what\n${app.hub.dump()}")
             SystemClock.sleep(100)
         }
     }
+
+    /** Asserts [value] is not null; on failure captures the screen first. */
+    fun <T> found(what: String, value: T?): T = value ?: failWithCapture("not found: $what")
+
+    /**
+     * Saves a screenshot and the log to [CAPTURE_DIR] before failing, while the
+     * screen still shows the failure (CI uploads them as an artifact).
+     */
+    fun failWithCapture(message: String): Nothing {
+        val name = Throwable().stackTrace
+            .firstOrNull { !it.className.startsWith(PanelTestSupport::class.java.name) }
+            ?.let { "${it.className.substringAfterLast('.')}.${it.methodName}" } ?: "unknown"
+        shell("mkdir -p $CAPTURE_DIR")
+        shell("screencap -p $CAPTURE_DIR/$name.png")
+        shell("logcat -d -f $CAPTURE_DIR/$name.logcat.txt")
+        fail(message)
+        error("unreachable")
+    }
+
+    const val CAPTURE_DIR = "/data/local/tmp/wakepanel-test"
 }
