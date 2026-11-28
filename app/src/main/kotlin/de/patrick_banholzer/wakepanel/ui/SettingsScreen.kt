@@ -444,10 +444,12 @@ fun PinScreen(onSubmit: (String) -> Boolean, onCancel: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 isError = wrong,
+                // The row is always there, so the buttons below do not jump when the
+                // message comes and goes (a tap aimed at Unlock would miss).
+                supportingText = { Text(if (wrong) stringResource(R.string.pin_wrong) else "") },
                 singleLine = true,
                 modifier = Modifier.testTag("pin"),
             )
-            if (wrong) Text(stringResource(R.string.pin_wrong), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { wrong = !onSubmit(pin); if (wrong) pin = "" }) { Text(stringResource(R.string.action_unlock)) }
                 OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }

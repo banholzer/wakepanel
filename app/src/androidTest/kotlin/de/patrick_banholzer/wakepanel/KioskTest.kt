@@ -78,9 +78,11 @@ class KioskTest {
         found("PIN screen shown", pinField)
         // A wrong PIN keeps the settings closed.
         pinField.text = "1111"
+        device.waitForIdle()
         device.findObject(By.text("Unlock")).click()
         found("wrong PIN rejected", device.wait(Until.findObject(By.text("Wrong PIN")), 3_000))
         device.findObject(By.clazz("android.widget.EditText")).text = "2468"
+        device.waitForIdle()
         device.findObject(By.text("Unlock")).click()
         found("settings open", device.wait(Until.findObject(By.text("WakePanel settings")), 15_000))
 
