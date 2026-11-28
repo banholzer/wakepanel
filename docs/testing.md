@@ -94,6 +94,16 @@ and dark if it was dark; the automatic check runs while the display is off; a
 wrong SHA-256 and an APK signed with another key are both rejected
 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the installed version stays.
 
+Without device owner (as on a tablet that was not reset), checked the same
+day: `--ez releaseowner true`, then `adb install` (installer of record: none),
+`appops set <pkg> REQUEST_INSTALL_PACKAGES allow` and `SYSTEM_ALERT_WINDOW
+allow`, `--ez updateawake true --ei updateinterval 5`: the next publish
+installed silently and the panel came back in front. Without
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest Android asks every time;
+without `SYSTEM_ALERT_WINDOW` the relaunch is blocked (`BAL_BLOCK` in logcat).
+Restore device owner afterwards for `KioskTest`:
+`adb shell dpm set-device-owner <pkg>/de.patrick_banholzer.wakepanel.kiosk.AdminReceiver`.
+
 The mock dashboard counts button taps, which shows whether the touch that wakes
 the panel leaks through to the page (it must not).
 

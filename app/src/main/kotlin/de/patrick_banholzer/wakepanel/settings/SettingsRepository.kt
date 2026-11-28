@@ -63,6 +63,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val frameSource = stringPreferencesKey("frame_source")
         val updateUrl = stringPreferencesKey("update_url")
         val autoUpdate = booleanPreferencesKey("auto_update")
+        val updateInterval = intPreferencesKey("update_interval_min")
+        val updateWhileAwake = booleanPreferencesKey("update_while_awake")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -89,6 +91,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             frameSource = enumOr(p[Keys.frameSource], d.frameSource),
             updateUrl = p[Keys.updateUrl] ?: d.updateUrl,
             autoUpdate = p[Keys.autoUpdate] ?: d.autoUpdate,
+            updateIntervalMin = p[Keys.updateInterval] ?: d.updateIntervalMin,
+            updateWhileAwake = p[Keys.updateWhileAwake] ?: d.updateWhileAwake,
         )
     }
 
@@ -114,6 +118,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.frameSource] = s.frameSource.name
         p[Keys.updateUrl] = s.updateUrl
         p[Keys.autoUpdate] = s.autoUpdate
+        p[Keys.updateInterval] = s.updateIntervalMin
+        p[Keys.updateWhileAwake] = s.updateWhileAwake
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

@@ -103,8 +103,10 @@ class KioskPolicy(private val context: Context) {
     }
 
     /** Gives up device owner rights (the way out after adb provisioning). */
-    fun releaseDeviceOwner(settings: PanelSettings) {
+    /** [activity]: one in the panel's task, to leave lock task before the allowlist is cleared. */
+    fun releaseDeviceOwner(activity: Activity?, settings: PanelSettings) {
         if (!isDeviceOwner) return
+        activity?.let { leave(it) }
         apply(settings.copy(kioskLock = false))
         @Suppress("DEPRECATION")
         dpm.clearDeviceOwnerApp(context.packageName)

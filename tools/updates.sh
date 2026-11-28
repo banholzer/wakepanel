@@ -5,6 +5,7 @@
 #   tools/updates.sh publish [debug|release]  # build, then publish APK + version.properties
 #   tools/updates.sh serve [port]             # serve the update directory over HTTP (default 8765)
 #   tools/updates.sh status                   # what is published, and the URL for the panel
+#   tools/updates.sh install-service          # run `serve` permanently as a systemd user service
 #
 # Panels must already run a build of the same variant signed with the same key:
 # debug builds are signed with this machine's ~/.android/debug.keystore, release
@@ -95,9 +96,20 @@ status_url() {
   done
 }
 
+install_service() {
+  local unit="$HOME/.config/systemd/user/wakepanel-updates.service"
+  mkdir -p "$(dirname "$unit")"
+  # The unit in the repo assumes ~/src/browser; point it at this checkout.
+  sed "s|^ExecStart=.*|ExecStart=$PWD/tools/updates.sh serve $PORT_DEFAULT|" tools/wakepanel-updates.service > "$unit"
+  systemctl --user daemon-reload
+  systemctl --user enable --now wakepanel-updates.service
+  systemctl --user --no-pager status wakepanel-updates.service | head -5
+}
+
 case "${1:-}" in
   publish) shift; publish "$@" ;;
   serve) shift; serve "$@" ;;
   status) shift; status_url "$@" ;;
-  *) sed -n '3,12p' "$0"; exit 1 ;;
+  install-service) install_service ;;
+  *) sed -n '3,13p' "$0"; exit 1 ;;
 esac

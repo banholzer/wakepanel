@@ -19,10 +19,13 @@ class UpdateResultReceiver : BroadcastReceiver() {
             message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
             versionName = intent.getStringExtra(EXTRA_VERSION_NAME) ?: "?",
             confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java),
+            automatic = intent.getBooleanExtra(EXTRA_AUTOMATIC, false),
+            sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
         )
     }
 
     companion object {
         const val EXTRA_VERSION_NAME = "de.patrick_banholzer.wakepanel.update.VERSION_NAME"
+        const val EXTRA_AUTOMATIC = "de.patrick_banholzer.wakepanel.update.AUTOMATIC"
     }
 }

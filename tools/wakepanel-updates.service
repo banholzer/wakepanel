@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Update source for WakePanel panels as a systemd user service.
+#
+#   tools/updates.sh install-service    # copies this unit, enables and starts it
+#
+# Serves ~/wakepanel-updates on port 8765 while you are logged in (for boot
+# without login: loginctl enable-linger). The firewall must let the panels in.
+[Unit]
+Description=WakePanel update source (tools/updates.sh serve)
+After=network-online.target
+
+[Service]
+ExecStart=%h/src/browser/tools/updates.sh serve 8765
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

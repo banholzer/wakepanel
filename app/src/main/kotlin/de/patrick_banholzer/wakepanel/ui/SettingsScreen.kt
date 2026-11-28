@@ -62,6 +62,7 @@ import de.patrick_banholzer.wakepanel.settings.LightOffAction
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.settings.Pin
 import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
+import de.patrick_banholzer.wakepanel.update.UpdatePolicy
 import de.patrick_banholzer.wakepanel.update.UpdateState
 import java.text.DateFormat
 import java.util.Date
@@ -72,6 +73,7 @@ data class SettingsStatus(
     val adminActive: Boolean,
     val deviceOwner: Boolean,
     val batteryUnrestricted: Boolean,
+    val overlayAllowed: Boolean,
     val webViewVersion: String,
     val appVersion: String,
     val provisionCommand: String,
@@ -79,6 +81,7 @@ data class SettingsStatus(
     val selfUpdate: Boolean,
     val versionCode: Long,
     val update: UpdateState,
+    val installer: String?,
 )
 
 class SettingsActions(
@@ -89,6 +92,7 @@ class SettingsActions(
     val removeAdmin: () -> Unit,
     val releaseOwner: () -> Unit,
     val requestBattery: () -> Unit,
+    val requestOverlay: () -> Unit,
     val testSleep: () -> Unit,
     val reload: () -> Unit,
     val back: () -> Unit,
@@ -193,6 +197,11 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                 Hint(stringResource(R.string.provision_hint))
                 Text(status.provisionCommand, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
+            if (!status.deviceOwner) {
+                StatusRow(stringResource(R.string.status_overlay), status.overlayAllowed)
+                Hint(stringResource(R.string.overlay_hint))
+                if (!status.overlayAllowed) OutlinedButton(onClick = actions.requestOverlay) { Text(stringResource(R.string.action_overlay)) }
+            }
             StatusRow(stringResource(R.string.status_battery), status.batteryUnrestricted)
             if (!status.batteryUnrestricted) OutlinedButton(onClick = actions.requestBattery) { Text(stringResource(R.string.action_battery)) }
             Hint("WebView: ${status.webViewVersion} · WakePanel ${status.appVersion} (${status.versionCode})")
@@ -208,6 +217,16 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                     stringResource(if (status.deviceOwner) R.string.auto_update_owner else R.string.auto_update_no_owner),
                     s.autoUpdate,
                 ) { v -> up { it.copy(autoUpdate = v) } }
+                if (s.autoUpdate) {
+                    Label(stringResource(R.string.update_interval))
+                    Chips(UpdatePolicy.INTERVALS_MIN, s.updateIntervalMin, { if (it < 60) "$it min" else "${it / 60} h" }) { v ->
+                        up { it.copy(updateIntervalMin = v) }
+                    }
+                    SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
+                        up { it.copy(updateWhileAwake = v) }
+                    }
+                }
+                Hint(stringResource(R.string.update_installer, status.installer ?: "adb"))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onClick = actions.checkUpdate, enabled = s.updateUrl.isNotBlank()) {
                         Text(stringResource(R.string.action_check_update))

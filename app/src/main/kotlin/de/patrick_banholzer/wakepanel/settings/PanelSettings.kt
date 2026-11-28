@@ -63,6 +63,10 @@ data class PanelSettings(
     val updateUrl: String = "",
     /** Check the update source while the display is off, and install silently as device owner. */
     val autoUpdate: Boolean = true,
+    /** Minutes between automatic checks, see [de.patrick_banholzer.wakepanel.update.UpdatePolicy.INTERVALS_MIN]. */
+    val updateIntervalMin: Int = 360,
+    /** Also check and install while the display is on (development: every change arrives quickly). */
+    val updateWhileAwake: Boolean = false,
 ) {
     val detectionWanted: Boolean get() = cameraWake || useLightSensor
 

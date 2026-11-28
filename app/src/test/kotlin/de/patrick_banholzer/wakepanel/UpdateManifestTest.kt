@@ -60,10 +60,13 @@ class UpdateManifestTest {
     @Test
     fun automaticChecksOnlyWhileDarkAndNotTooOften() {
         val h = 60 * 60 * 1000L
-        assertTrue(UpdatePolicy.automaticCheckDue(nowMs = 0, lastCheckMs = null, displayAsleep = true, enabled = true))
-        assertFalse(UpdatePolicy.automaticCheckDue(nowMs = 0, lastCheckMs = null, displayAsleep = false, enabled = true))
-        assertFalse(UpdatePolicy.automaticCheckDue(nowMs = 0, lastCheckMs = null, displayAsleep = true, enabled = false))
-        assertFalse(UpdatePolicy.automaticCheckDue(nowMs = 5 * h, lastCheckMs = 0, displayAsleep = true, enabled = true))
-        assertTrue(UpdatePolicy.automaticCheckDue(nowMs = 6 * h, lastCheckMs = 0, displayAsleep = true, enabled = true))
+        fun due(now: Long, last: Long?, asleep: Boolean, awakeToo: Boolean = false, enabled: Boolean = true) =
+            UpdatePolicy.automaticCheckDue(now, last, intervalMs = 6 * h, displayAsleep = asleep, whileAwake = awakeToo, enabled = enabled)
+        assertTrue(due(0, null, asleep = true))
+        assertFalse(due(0, null, asleep = false))
+        assertTrue(due(0, null, asleep = false, awakeToo = true))
+        assertFalse(due(0, null, asleep = true, enabled = false))
+        assertFalse(due(5 * h, 0, asleep = true))
+        assertTrue(due(6 * h, 0, asleep = true))
     }
 }

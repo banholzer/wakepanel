@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
  *   --ez kiosk <bool>           --ez home <bool>
  *   --es pin <digits or empty>
  *   --es updateurl <url>        --ez autoupdate <bool>
+ *   --ei updateinterval <min>   --ez updateawake <bool>
+ *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
  */
@@ -50,9 +52,15 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("kiosk")) intent.getBooleanExtra("kiosk", false).let { v -> changes += { it.copy(kioskLock = v) } }
         if (intent.hasExtra("home")) intent.getBooleanExtra("home", false).let { v -> changes += { it.copy(homeScreen = v) } }
         intent.getStringExtra("updateurl")?.let { v -> changes += { it.copy(updateUrl = v) } }
+        if (intent.hasExtra("updateinterval")) intent.getIntExtra("updateinterval", 360).let { v -> changes += { it.copy(updateIntervalMin = v) } }
+        if (intent.hasExtra("updateawake")) intent.getBooleanExtra("updateawake", false).let { v -> changes += { it.copy(updateWhileAwake = v) } }
         if (intent.hasExtra("autoupdate")) intent.getBooleanExtra("autoupdate", true).let { v -> changes += { it.copy(autoUpdate = v) } }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }
 
+        if (intent.getBooleanExtra("releaseowner", false)) {
+            app.kiosk.releaseDeviceOwner(null, app.settingsRepository.current)
+            result.appendLine("device owner released")
+        }
         // Runs after the settings changes below, so updateurl and check can come together.
         val checkUpdate = intent.getStringExtra("update") == "check"
         if (checkUpdate) result.appendLine("update check started (installed versionCode ${app.updater.installedVersionCode})")

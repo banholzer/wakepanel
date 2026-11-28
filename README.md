@@ -94,12 +94,20 @@ Two ways, both set up once per tablet:
   `adb pair <ip>:<pair-port> <code>` on the computer. After that
   `tools/panel.sh deploy <ip>:<port>` builds, installs and starts the debug
   build. The port changes after a reboot.
-- **On the wall, self-update:** the panel checks an update source every
-  6 hours while its display is off, downloads a newer APK, checks its SHA-256
-  and installs it. As device owner Android installs it silently; afterwards the
-  panel comes back on its own, dark if it was dark. Without device owner,
-  Android asks for confirmation, so updates are only reported in the settings
-  ("Check and install now" installs with the confirmation dialog).
+- **On the wall, self-update:** the panel checks an update source (every
+  6 hours by default, while its display is off), downloads a newer APK, checks
+  its SHA-256 and installs it silently; afterwards the panel comes back on its
+  own, dark if it was dark. Silent means: as device owner, or on Android 12+
+  with "Install unknown apps" allowed for WakePanel (it updates itself with
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`). Without device owner, coming back
+  after the update also needs "Display over other apps" (Android blocks
+  activity starts from the background otherwise). Where Android would still
+  ask, the update is only reported; "Check and install now" installs it with
+  the dialog. For development, the settings offer a 5-minute interval and
+  "also while the display is on".
+
+  A tablet does not need a factory reset for this: see
+  [docs/tablet-setup.md](docs/tablet-setup.md).
 
 An update source is any HTTP directory with the APK and a `version.properties`.
 `tools/updates.sh` makes one on your computer:
@@ -107,6 +115,7 @@ An update source is any HTTP directory with the APK and a `version.properties`.
 ```sh
 tools/updates.sh publish debug        # or: release (needs keystore.properties)
 tools/updates.sh serve                # http://<this-host>:8765/, keep it running
+tools/updates.sh install-service      # or: serve permanently as a systemd user service
 tools/updates.sh status               # what is published, and the URL for the panel
 ```
 
@@ -116,7 +125,8 @@ debug builds from one computer update each other, release builds need the
 same release key. A CI build is signed with another key and cannot update a
 locally built panel. Turn self-update off for store builds with
 `-Pwakepanel.selfUpdate=false` (Google Play does not allow apps that update
-themselves; the store build must also drop `REQUEST_INSTALL_PACKAGES`).
+themselves; the store build must also drop `REQUEST_INSTALL_PACKAGES` and
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`).
 
 `versionCode` is the number of minutes from 2026-01-01 to the last commit
 (`tools/updates.sh` uses the current time instead), so every publish is newer

@@ -52,4 +52,16 @@ talk to the user in German.
 - Self-update needs the same signing key: debug builds from one machine
   (`~/.android/debug.keystore`) update each other; CI builds cannot update them.
 - Update source on the build machine: `tools/updates.sh publish|serve|status`, files in
-  `~/wakepanel-updates/`.
+  `~/wakepanel-updates/`, served by the systemd user service
+  `wakepanel-updates` (port 8765).
+- Silent self-update without device owner needs
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest plus "Install unknown
+  apps"; the relaunch after it needs "Display over other apps" (otherwise
+  `BAL_BLOCK`).
+
+## Deploying to the test tablet
+
+The test tablet pulls debug builds from one machine (Settings → Updates, every
+5 minutes, also while awake). After a change that builds and passes its
+tests, run `tools/updates.sh publish debug` so it arrives there; say so in
+the reply. Do not publish builds that fail tests.

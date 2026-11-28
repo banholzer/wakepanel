@@ -64,13 +64,22 @@ data class UpdateManifest(
 
 /** When the panel looks for updates on its own. */
 object UpdatePolicy {
-    const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    /** Choices for the check interval, in minutes. */
+    val INTERVALS_MIN = listOf(5, 15, 60, 360)
 
     /**
-     * Automatic checks happen only while the display is off, so the restart after an
-     * update does not interrupt anyone; at most every [CHECK_INTERVAL_MS], and right
-     * away after the app starts ([lastCheckMs] null).
+     * Automatic checks happen while the display is off, so the restart after an
+     * update does not interrupt anyone ([whileAwake] lifts that, for development);
+     * at most every [intervalMs], and right away after the app starts
+     * ([lastCheckMs] null).
      */
-    fun automaticCheckDue(nowMs: Long, lastCheckMs: Long?, displayAsleep: Boolean, enabled: Boolean): Boolean =
-        enabled && displayAsleep && (lastCheckMs == null || nowMs - lastCheckMs >= CHECK_INTERVAL_MS)
+    fun automaticCheckDue(
+        nowMs: Long,
+        lastCheckMs: Long?,
+        intervalMs: Long,
+        displayAsleep: Boolean,
+        whileAwake: Boolean,
+        enabled: Boolean,
+    ): Boolean =
+        enabled && (displayAsleep || whileAwake) && (lastCheckMs == null || nowMs - lastCheckMs >= intervalMs)
 }

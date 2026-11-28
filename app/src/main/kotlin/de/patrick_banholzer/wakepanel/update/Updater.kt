@@ -12,6 +12,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.power.DisplayState
@@ -69,6 +70,9 @@ class Updater(
     private val running = Mutex()
     private var lastCheckMs: Long? = null
 
+    /** Sessions this app abandoned itself; their ABORTED result is not a failure. */
+    private val abandoned = mutableSetOf<Int>()
+
     val installedVersionCode: Long = installedPackage().let { PackageInfoCompat.getLongVersionCode(it) }
 
     /** Starts the automatic checks; does nothing in builds without self-update. */
@@ -81,7 +85,9 @@ class Updater(
                 val due = UpdatePolicy.automaticCheckDue(
                     nowMs = SystemClock.elapsedRealtime(),
                     lastCheckMs = lastCheckMs,
+                    intervalMs = s.updateIntervalMin * 60_000L,
                     displayAsleep = hub.displayState.value == DisplayState.ASLEEP,
+                    whileAwake = s.updateWhileAwake,
                     enabled = s.autoUpdate && s.updateUrl.isNotBlank(),
                 )
                 if (due) check(manual = false)
@@ -111,8 +117,8 @@ class Updater(
                     if (found == null) {
                         _state.value = UpdateState.UpToDate(BuildConfig.VERSION_NAME)
                         if (manual) hub.log(EventSource.SYSTEM, "update: up to date")
-                    } else if (manual || isDeviceOwner()) {
-                        install(found.first, found.second)
+                    } else if (manual || mayInstallSilently()) {
+                        install(found.first, found.second, automatic = !manual)
                     } else {
                         _state.value = UpdateState.Available(found.first.versionName)
                         hub.log(EventSource.SYSTEM, "update: ${found.first.versionName} available")
@@ -168,7 +174,27 @@ class Updater(
         return manifest to apk
     }
 
-    private fun install(manifest: UpdateManifest, apk: File) {
+    /**
+     * Whether an install can go through without a dialog: as device owner, or on
+     * Android 12+ through UPDATE_PACKAGES_WITHOUT_USER_ACTION when this app updates
+     * itself and may install packages ("Install unknown apps"). Whether Android
+     * agrees is only known after trying: an automatic install that would need a
+     * dialog is abandoned (see [onInstallResult]).
+     */
+    private fun mayInstallSilently(): Boolean =
+        isDeviceOwner() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.packageManager.canRequestPackageInstalls())
+
+    /** Who installed the running version, for the settings screen. */
+    val installerOfRecord: String? get() = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getInstallerPackageName(context.packageName)
+        }
+    }.getOrNull()
+
+    private fun install(manifest: UpdateManifest, apk: File, automatic: Boolean) {
         _state.value = UpdateState.Installing(manifest.versionName)
         hub.log(EventSource.SYSTEM, "update: installing ${manifest.versionName} (${manifest.versionCode})")
         try {
@@ -190,6 +216,7 @@ class Updater(
                 }
                 val intent = Intent(context, UpdateResultReceiver::class.java)
                     .putExtra(UpdateResultReceiver.EXTRA_VERSION_NAME, manifest.versionName)
+                    .putExtra(UpdateResultReceiver.EXTRA_AUTOMATIC, automatic)
                 // Mutable: the installer adds the status extras.
                 val pending = PendingIntent.getBroadcast(
                     context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
@@ -204,9 +231,18 @@ class Updater(
     }
 
     /** Called by [UpdateResultReceiver]. */
-    internal fun onInstallResult(status: Int, message: String?, versionName: String, confirm: Intent?) {
+    internal fun onInstallResult(status: Int, message: String?, versionName: String, confirm: Intent?, automatic: Boolean, sessionId: Int) {
+        if (abandoned.remove(sessionId)) return
         when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> if (automatic) {
+                // Nobody asked for a dialog (the panel may be dark): drop the session and
+                // report the update; "Check and install now" installs it with the dialog.
+                abandoned += sessionId
+                runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                consumeRelaunch(context)
+                _state.value = UpdateState.Available(versionName)
+                hub.log(EventSource.SYSTEM, "update: $versionName needs a confirmation (installer: ${installerOfRecord ?: "adb"})")
+            } else {
                 _state.value = UpdateState.WaitingForConfirmation(versionName)
                 confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
@@ -274,10 +310,11 @@ class Updater(
         private const val RELAUNCH_VALID_MS = 10 * 60 * 1000L
 
         private fun rememberRelaunch(context: Context, asleep: Boolean) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putLong(KEY_RELAUNCH_AT, System.currentTimeMillis())
-                .putBoolean(KEY_ASLEEP, asleep)
-                .commit()
+            // Synchronous: the install kills the process right after.
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) {
+                putLong(KEY_RELAUNCH_AT, System.currentTimeMillis())
+                putBoolean(KEY_ASLEEP, asleep)
+            }
         }
 
         /**
@@ -288,7 +325,7 @@ class Updater(
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val at = prefs.getLong(KEY_RELAUNCH_AT, 0L)
             val asleep = prefs.getBoolean(KEY_ASLEEP, false)
-            prefs.edit().clear().apply()
+            prefs.edit { clear() }
             return if (at > 0 && System.currentTimeMillis() - at in 0..RELAUNCH_VALID_MS) asleep else null
         }
 

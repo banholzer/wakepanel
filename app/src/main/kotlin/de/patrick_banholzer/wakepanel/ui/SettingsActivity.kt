@@ -100,6 +100,7 @@ class SettingsActivity : ComponentActivity() {
             adminActive = power.isAdminActive(),
             deviceOwner = power.isDeviceOwner(),
             batteryUnrestricted = pm.isIgnoringBatteryOptimizations(packageName),
+            overlayAllowed = Settings.canDrawOverlays(this),
             webViewVersion = WebViewCompat.getCurrentWebViewPackage(this)?.let { "${it.packageName} ${it.versionName}" } ?: "?",
             appVersion = BuildConfig.VERSION_NAME,
             provisionCommand = "adb shell dpm set-device-owner $packageName/${AdminReceiver::class.java.name}",
@@ -107,6 +108,7 @@ class SettingsActivity : ComponentActivity() {
             selfUpdate = BuildConfig.SELF_UPDATE,
             versionCode = app.updater.installedVersionCode,
             update = update,
+            installer = app.updater.installerOfRecord,
         )
     }
 
@@ -127,13 +129,16 @@ class SettingsActivity : ComponentActivity() {
             permissionTick++
         },
         releaseOwner = {
-            app.kiosk.releaseDeviceOwner(s)
+            app.kiosk.releaseDeviceOwner(this, s)
             permissionTick++
         },
         requestBattery = {
             startActivity(
                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri()),
             )
+        },
+        requestOverlay = {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
         },
         testSleep = {
             finish()
