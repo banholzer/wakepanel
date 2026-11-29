@@ -38,6 +38,7 @@ class KioskTest {
     private val am = app.getSystemService(ActivityManager::class.java)
     private val pkg = app.packageName
     private lateinit var scenario: ActivityScenario<KioskActivity>
+    private var activityLeftByTest = false
 
     @Before
     fun setUp() {
@@ -53,7 +54,12 @@ class KioskTest {
     fun tearDown() {
         if (!::scenario.isInitialized) return
         applySettings(baseSettings())
-        // The exit test finishes the activity itself.
+        if (activityLeftByTest) {
+            // The exit test finished the activity itself. ActivityScenario may have lost
+            // track of it then ("Current state was null unexpectedly"), so close() can throw.
+            runCatching { scenario.close() }
+            return
+        }
         runCatching { scenario.onActivity { app.kiosk.leave(it) } }
         scenario.close()
     }
@@ -101,6 +107,7 @@ class KioskTest {
         device.findObject(exitButton).click()
         // The confirmation dialog is its own window; its confirm button repeats the label.
         found("confirmation dialog", device.wait(Until.findObject(By.textStartsWith("Exit the panel")), 5_000))
+        activityLeftByTest = true
         device.findObject(By.clickable(true).hasDescendant(By.text("Exit WakePanel"))).click()
         waitUntil("lock task ended") { am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE }
     }
