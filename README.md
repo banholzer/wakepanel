@@ -95,7 +95,7 @@ Two ways, both set up once per tablet:
 
 - **During development, over Wi-Fi:** on the tablet, *Developer options →
   Wireless debugging → Pair device with pairing code*, then once
-  `adb pair <ip>:<pair-port> <code>` on the computer. After that
+  `adb pair <ip>:<pair-port> <code>` on the build machine. After that
   `tools/panel.sh deploy <ip>:<port>` builds, installs and starts the debug
   build. The port changes after a reboot.
 - **On the wall, self-update:** the panel checks an update source (every
@@ -116,7 +116,7 @@ Two ways, both set up once per tablet:
   `tools/updates.sh` have their update URL built in.
 
 An update source is any HTTP directory with the APK and a `version.properties`.
-`tools/updates.sh` makes one on your computer:
+`tools/updates.sh` serves one from the machine that builds the APKs:
 
 ```sh
 tools/updates.sh publish debug        # or: release (needs keystore.properties)
@@ -129,7 +129,7 @@ Enter `http://<this-host>:8765/debug/` (or `/release/`) under *Settings →
 Updates*.
 
 The update source can also be a GitHub Pages site, so panels get updates while
-your computer is off and over HTTPS. Create a public repository for it (Pages
+the build machine is off, and over HTTPS. Create a public repository for it (Pages
 on a private one needs a paid plan), enable Pages for its `main` branch, and
 put both URLs into `~/.config/wakepanel/updates.env`:
 
@@ -140,11 +140,11 @@ WAKEPANEL_PAGES_REPO=https://github.com/<user>/<repo>.git
 
 `tools/updates.sh publish` then builds the Pages URL in and pushes the latest
 APK of each variant there, replacing the repository's history each time. The
-build is still signed on your computer, so the key never leaves it. Every
+build is still signed where it is built, so the key never leaves that machine. Every
 `version.properties` names its source as `updateUrl`; a panel that finds a
 different URL there switches to it, so panels move to a new source on their
 own. Only an APK signed with the same key as the installed app installs:
-debug builds from one computer update each other, release builds need the
+debug builds from one machine update each other, release builds need the
 same release key. A CI build is signed with another key and cannot update a
 locally built panel. Turn self-update off for store builds with
 `-Pwakepanel.selfUpdate=false` (Google Play does not allow apps that update

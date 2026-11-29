@@ -19,7 +19,7 @@ example:
 Commercial licenses are granted by the copyright holder for a fee, on terms
 agreed individually (scope, number of devices, support).
 
-Contact: *(contact address to be added before the first public release)*
+Contact: Patrick Banholzer, [patrick.banholzer@gmail.com](mailto:patrick.banholzer@gmail.com)
 
 Using WakePanel privately at home, or in a business without distributing or
 modifying it, is covered by the AGPL and needs no commercial license.

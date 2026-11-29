@@ -7,10 +7,10 @@ Android is similar.
 
 ## Install, once
 
-On the computer that serves updates, `tools/updates.sh publish debug` (and
+On the machine that builds and serves updates, `tools/updates.sh publish debug` (and
 `install-service`, see below). Then on the tablet:
 
-1. Open `http://<computer>:8765/` in the browser (or the GitHub Pages URL, if
+1. Open `http://<build-host>:8765/` in the browser (or the GitHub Pages URL, if
    updates are published there, see README) and tap "Install debug build".
 2. Android asks to allow the browser to install unknown apps: allow it, then
    install.
@@ -19,7 +19,7 @@ A published build already knows where its updates come from, and debug builds
 check every 5 minutes, also while the display is on (settings → Updates).
 
 Alternatively with a cable: Developer options → USB debugging, then
-`tools/panel.sh deploy` on the computer (or over Wi-Fi: Developer options →
+`tools/panel.sh deploy` on the build machine (or over Wi-Fi: Developer options →
 Wireless debugging → "Pair device with pairing code", `adb pair
 <ip>:<pair-port> <code>`, `tools/panel.sh deploy <ip>:<port>`).
 
@@ -55,7 +55,7 @@ tablet: Play Store → profile picture → Play Protect → settings (gear) → 
 off "Scan apps with Play Protect". This switches the scan off for every app on
 the tablet; turn it back on when the tablet no longer gets development builds.
 
-## On the update source (computer)
+## On the update source (build machine)
 
 Not needed with GitHub Pages as the update source (README, "Self-update").
 
