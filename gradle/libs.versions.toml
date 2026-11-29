@@ -11,6 +11,7 @@ webkit = "1.18.0"
 swiperefreshlayout = "1.1.0"
 camerax = "1.7.0"
 junit = "4.13.2"
+orgJson = "20250517"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 androidxTestRunner = "1.7.0"
@@ -40,6 +41,8 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 junit = { module = "junit:junit", version.ref = "junit" }
+# Real org.json for JVM tests (android.jar only has stubs): checks the discovery payload parses.
+org-json = { module = "org.json:json", version.ref = "orgJson" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }

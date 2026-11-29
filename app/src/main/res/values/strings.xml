@@ -115,4 +115,46 @@
     <string name="status_install">May install updates</string>
     <string name="install_hint">Android setting \"Install unknown apps\" for WakePanel. With it, updates install without asking (Android 12 and later).</string>
     <string name="action_install">Allow installing updates</string>
+
+    <!-- Home Assistant (MQTT) -->
+    <string name="section_home_assistant">Home Assistant</string>
+    <string name="mqtt_hint">Through an MQTT broker (such as the Mosquitto add-on), the panel appears in Home Assistant as a device: presence, room light, battery, display and more, and Home Assistant can switch the display, reload the dashboard and change settings. Anyone who may publish on the broker can control the panel.</string>
+    <string name="mqtt_enabled">Connect to Home Assistant (MQTT)</string>
+    <string name="mqtt_host">Broker (host name or IP address)</string>
+    <string name="mqtt_port">Port</string>
+    <string name="mqtt_tls">Encrypted (TLS)</string>
+    <string name="mqtt_tls_hint">Usually port 8883. Android must trust the broker\'s certificate.</string>
+    <string name="mqtt_user">User name</string>
+    <string name="mqtt_password">Password</string>
+    <string name="mqtt_password_set">Saved (enter to replace)</string>
+    <string name="mqtt_password_none">None saved</string>
+    <string name="action_remove">Remove</string>
+    <string name="ha_device_name">Device name in Home Assistant</string>
+    <string name="presence_clear">Presence goes off after</string>
+    <string name="mqtt_status_off">Not connected</string>
+    <string name="mqtt_status_connecting">Connecting to %1$s …</string>
+    <string name="mqtt_status_connected">Connected to %1$s</string>
+    <string name="mqtt_status_failed">Not connected: %1$s</string>
+    <string name="ha_device_id">Device ID: %1$s</string>
+    <string name="ha_occupancy">Presence</string>
+    <string name="ha_room_light">Room light</string>
+    <string name="ha_illuminance">Illuminance</string>
+    <string name="ha_display">Display</string>
+    <string name="ha_battery">Battery</string>
+    <string name="ha_charging">Charging</string>
+    <string name="ha_power_source">Power source</string>
+    <string name="ha_battery_health">Battery health</string>
+    <string name="ha_battery_voltage">Battery voltage</string>
+    <string name="ha_power_save">Power saving</string>
+    <string name="ha_storage_free">Free storage</string>
+    <string name="ha_memory_free">Free memory</string>
+    <string name="ha_wifi_signal">Wi-Fi signal</string>
+    <string name="ha_ip_address">IP address</string>
+    <string name="ha_boot_time">Started</string>
+    <string name="ha_webview">WebView</string>
+    <string name="ha_reload">Reload dashboard</string>
+    <string name="ha_url">Dashboard URL</string>
+    <string name="ha_idle_timeout">Display timeout</string>
+    <string name="ha_camera_wake">Wake on motion</string>
+    <string name="ha_volume">Volume</string>
 </resources>

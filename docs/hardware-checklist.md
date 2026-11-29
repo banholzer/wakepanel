@@ -2,7 +2,7 @@
 
 Everything here passed in the Android 14 emulator with simulated and emulated
 cameras. These points depend on real hardware and are the next steps
-(first device: Samsung Galaxy Tab S6 Lite).
+(first device: Samsung Galaxy Tab S6 Lite, Android 13, One UI 5.1.1, kernel 4.14.113).
 
 ## Must verify
 

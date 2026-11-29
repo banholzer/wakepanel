@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
  *   --es pin <digits or empty>
  *   --es updateurl <url>        --ez autoupdate <bool>      --ez autoinstall <bool>
  *   --ei updateinterval <min>   --ez updateawake <bool>
+ *   --ez mqtt <bool>            --es mqtthost <host>        --ei mqttport <port>
+ *   --es mqttuser <name>        --es mqttpass <password>    (emulator brokers only)
  *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
@@ -58,6 +60,11 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("updateawake")) intent.getBooleanExtra("updateawake", false).let { v -> changes += { it.copy(updateWhileAwake = v) } }
         if (intent.hasExtra("autoupdate")) intent.getBooleanExtra("autoupdate", true).let { v -> changes += { it.copy(autoUpdate = v) } }
         if (intent.hasExtra("autoinstall")) intent.getBooleanExtra("autoinstall", true).let { v -> changes += { it.copy(autoInstall = v) } }
+        if (intent.hasExtra("mqtt")) intent.getBooleanExtra("mqtt", false).let { v -> changes += { it.copy(mqttEnabled = v) } }
+        intent.getStringExtra("mqtthost")?.let { v -> changes += { it.copy(mqttHost = v) } }
+        if (intent.hasExtra("mqttport")) intent.getIntExtra("mqttport", 1883).let { v -> changes += { it.copy(mqttPort = v) } }
+        intent.getStringExtra("mqttuser")?.let { v -> changes += { it.copy(mqttUser = v) } }
+        intent.getStringExtra("mqttpass")?.let { app.secrets.setMqttPassword(it) }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }
 
         if (intent.getBooleanExtra("releaseowner", false)) {
@@ -68,6 +75,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         val checkUpdate = intent.getStringExtra("update") == "check"
         if (checkUpdate) result.appendLine("update check started (installed versionCode ${app.updater.installedVersionCode})")
         result.appendLine("update state: ${app.updater.state.value}")
+        result.appendLine("home assistant: ${app.haStatus.value}")
         result.append(app.hub.dump())
         if (changes.isEmpty()) {
             if (checkUpdate) app.updater.checkNow()

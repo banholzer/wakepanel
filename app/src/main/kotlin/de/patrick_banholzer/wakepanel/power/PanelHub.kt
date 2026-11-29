@@ -18,7 +18,10 @@ import de.patrick_banholzer.wakepanel.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -28,6 +31,12 @@ import kotlinx.coroutines.launch
 enum class EventSource { CAMERA, LIGHT_SENSOR, TOUCH, SYSTEM, COMMAND }
 
 data class LoggedEvent(val wallTimeMs: Long, val source: EventSource, val text: String)
+
+/** A detection or a touch, for listeners such as the Home Assistant bridge. */
+data class HubEvent(val source: EventSource, val detection: DetectionEvent?)
+
+/** What other parts of the app ask the panel's activity to do. */
+enum class PanelCommand { RELOAD }
 
 /** Live numbers for the calibration screen and for dumpsys. */
 data class Diagnostics(
@@ -56,6 +65,20 @@ class PanelHub(
 ) {
     private val _displayState = MutableStateFlow(DisplayState.AWAKE)
     val displayState: StateFlow<DisplayState> = _displayState.asStateFlow()
+
+    private val _events = MutableSharedFlow<HubEvent>(extraBufferCapacity = 32)
+
+    /** Detections and touches as they happen (not replayed). */
+    val events: SharedFlow<HubEvent> = _events.asSharedFlow()
+
+    private val _commands = MutableSharedFlow<PanelCommand>(extraBufferCapacity = 8)
+
+    /** Collected by the panel's activity while it exists. */
+    val commands: SharedFlow<PanelCommand> = _commands.asSharedFlow()
+
+    fun send(command: PanelCommand) {
+        _commands.tryEmit(command)
+    }
 
     private val _diagnostics = MutableStateFlow(Diagnostics())
     val diagnostics: StateFlow<Diagnostics> = _diagnostics.asStateFlow()
@@ -115,6 +138,7 @@ class PanelHub(
 
     fun onUserActivity() {
         controller.userActivity()
+        _events.tryEmit(HubEvent(EventSource.TOUCH, null))
     }
 
     /** Called from any thread. */
@@ -122,6 +146,7 @@ class PanelHub(
         scope.launch(Dispatchers.Main) {
             log(source, event.name)
             controller.detection(event)
+            _events.tryEmit(HubEvent(source, event))
         }
     }
 

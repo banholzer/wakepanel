@@ -35,6 +35,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
+import de.patrick_banholzer.wakepanel.power.PanelCommand
 import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.update.UpdateState
@@ -159,6 +160,10 @@ class KioskActivity : ComponentActivity() {
                 app.kiosk.apply(it)
             }
         }
+        lifecycleScope.launch {
+            // Also while stopped (display off by device admin): the reload shows when it wakes.
+            app.hub.commands.collect(::onCommand)
+        }
         handleIntent(intent)
     }
 
@@ -174,10 +179,18 @@ class KioskActivity : ComponentActivity() {
                 SensorService.stop(this)
                 finishAndRemoveTask()
             }
-            ACTION_RELOAD -> {
-                loadedUrl = null
-                app.settingsRepository.settings.value?.let { render(it, app.hub.displayState.value) }
-            }
+            ACTION_RELOAD -> reloadDashboard()
+        }
+    }
+
+    private fun reloadDashboard() {
+        loadedUrl = null
+        app.settingsRepository.settings.value?.let { render(it, app.hub.displayState.value) }
+    }
+
+    private fun onCommand(command: PanelCommand) {
+        when (command) {
+            PanelCommand.RELOAD -> reloadDashboard()
         }
     }
 

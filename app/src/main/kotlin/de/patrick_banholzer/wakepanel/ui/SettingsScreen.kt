@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.patrick_banholzer.wakepanel.R
+import de.patrick_banholzer.wakepanel.integration.BridgeStatus
 import de.patrick_banholzer.wakepanel.motion.FrameAnalysis
 import de.patrick_banholzer.wakepanel.power.Diagnostics
 import de.patrick_banholzer.wakepanel.sensing.SimulationControl
@@ -83,6 +84,8 @@ data class SettingsStatus(
     val versionCode: Long,
     val update: UpdateState,
     val installer: String?,
+    val ha: BridgeStatus,
+    val mqttPasswordSet: Boolean,
 )
 
 class SettingsActions(
@@ -100,6 +103,8 @@ class SettingsActions(
     val back: () -> Unit,
     val exit: () -> Unit,
     val checkUpdate: () -> Unit,
+    /** Null clears it. */
+    val setMqttPassword: (String?) -> Unit,
 )
 
 @Composable
@@ -188,6 +193,9 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             SwitchRow(stringResource(R.string.start_on_boot), null, s.startOnBoot) { v -> up { it.copy(startOnBoot = v) } }
             PinRow(hasPin = s.pin.isNotEmpty(), onSet = actions.setPin)
 
+            Section(stringResource(R.string.section_home_assistant))
+            HomeAssistant(s, status, actions)
+
             Section(stringResource(R.string.section_system))
             StatusRow(stringResource(R.string.status_camera), status.cameraGranted)
             StatusRow(stringResource(R.string.status_admin), status.adminActive)
@@ -259,6 +267,84 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
 
 @Composable
 private fun Int.str() = stringResource(this)
+
+@Composable
+private fun HomeAssistant(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    Hint(stringResource(R.string.mqtt_hint))
+    SwitchRow(stringResource(R.string.mqtt_enabled), null, s.mqttEnabled) { v -> up { it.copy(mqttEnabled = v) } }
+    if (!s.mqttEnabled) return
+    TextSetting(s.mqttHost, R.string.mqtt_host, "homeassistant.local", KeyboardType.Uri) { v -> up { it.copy(mqttHost = v.trim()) } }
+    TextSetting(s.mqttPort.toString(), R.string.mqtt_port, "1883", KeyboardType.Number, valid = { it.toIntOrNull() in 1..65535 }) { v ->
+        up { it.copy(mqttPort = v.toInt()) }
+    }
+    SwitchRow(stringResource(R.string.mqtt_tls), stringResource(R.string.mqtt_tls_hint), s.mqttTls) { v -> up { it.copy(mqttTls = v) } }
+    TextSetting(s.mqttUser, R.string.mqtt_user, "", KeyboardType.Text, allowEmpty = true) { v -> up { it.copy(mqttUser = v.trim()) } }
+    PasswordSetting(status.mqttPasswordSet, actions.setMqttPassword)
+    TextSetting(s.haDeviceName, R.string.ha_device_name, "WakePanel ${android.os.Build.MODEL}", KeyboardType.Text, allowEmpty = true) { v ->
+        up { it.copy(haDeviceName = v.trim()) }
+    }
+    Label(stringResource(R.string.presence_clear))
+    Chips(PanelSettings.PRESENCE_PRESETS_SEC, s.presenceClearSec, { if (it < 60) "$it s" else "${it / 60} min" }) { v ->
+        up { it.copy(presenceClearSec = v) }
+    }
+    Text(
+        when (val h = status.ha) {
+            BridgeStatus.Off -> stringResource(R.string.mqtt_status_off)
+            is BridgeStatus.Connecting -> stringResource(R.string.mqtt_status_connecting, h.host)
+            is BridgeStatus.Connected -> stringResource(R.string.mqtt_status_connected, h.host)
+            is BridgeStatus.Failed -> stringResource(R.string.mqtt_status_failed, h.reason)
+        },
+        color = if (status.ha is BridgeStatus.Connected) Color(0xFF6FCF97) else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (s.haDeviceId.isNotEmpty()) Hint(stringResource(R.string.ha_device_id, s.haDeviceId))
+}
+
+@Composable
+private fun TextSetting(
+    current: String,
+    label: Int,
+    placeholder: String,
+    keyboard: KeyboardType,
+    allowEmpty: Boolean = false,
+    valid: (String) -> Boolean = { true },
+    onSave: (String) -> Unit,
+) {
+    var text by remember(current) { mutableStateOf(current) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(label)) },
+            placeholder = { Text(placeholder) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            modifier = Modifier.weight(1f).testTag("text:$label"),
+        )
+        val canSave = text != current && (text.isNotBlank() || allowEmpty) && valid(text)
+        Button(onClick = { onSave(text) }, enabled = canSave) { Text(stringResource(R.string.action_save)) }
+    }
+}
+
+/** The password is never shown again: it can be replaced or cleared. */
+@Composable
+private fun PasswordSetting(isSet: Boolean, onSet: (String?) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(R.string.mqtt_password)) },
+            placeholder = { Text(stringResource(if (isSet) R.string.mqtt_password_set else R.string.mqtt_password_none)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.weight(1f).testTag("mqtt-password"),
+        )
+        Button(onClick = { onSet(text); text = "" }, enabled = text.isNotEmpty()) { Text(stringResource(R.string.action_save)) }
+        if (isSet) OutlinedButton(onClick = { onSet(null) }) { Text(stringResource(R.string.action_remove)) }
+    }
+}
 
 @Composable
 private fun screenOffLabel(m: ScreenOffMethod) = screenOffLabelRaw(m)

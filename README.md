@@ -5,9 +5,9 @@ Its main feature: **the display turns off when nobody is around and wakes up
 when someone walks in or the light goes on**, using the front camera and the
 ambient light sensor. No motion sensor, no cloud, no extra hardware.
 
-> **Status: pre-alpha.** Tested on a **Samsung Galaxy Tab S6 Lite** (without
-> device owner, so without the hard kiosk lock) and in the Android emulator
-> with a simulated camera; the detector is also tested against simulated
+> **Status: pre-alpha.** Tested on a **Samsung Galaxy Tab S6 Lite**
+> (Android 13, One UI 5.1.1, without device owner, so without the hard kiosk
+> lock) and in the Android emulator with a simulated camera; the detector is also tested against simulated
 > camera streams. See [docs/hardware-checklist.md](docs/hardware-checklist.md)
 > for what still needs checking on more hardware.
 
@@ -38,6 +38,10 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
   cannot be left (no home, recents or status bar); without them, Android screen
   pinning and the home-screen option. A hidden gesture (5 taps in the
   bottom-right corner) opens the settings.
+- **Home Assistant over MQTT** (optional): the panel appears as a device with
+  presence, room light, illuminance, battery, display (on/off, brightness) and
+  diagnostics, and can be controlled from automations (display, reload,
+  dashboard URL, timeout, volume). See [docs/home-assistant.md](docs/home-assistant.md).
 - Live calibration view: what the camera sees (as blocks), what changed, and
   every number the detector uses, plus an event log.
 - English and German.
@@ -195,7 +199,8 @@ control channel (`tools/panel.sh`).
 ## Privacy
 
 Camera frames are analysed in memory on the device and never stored or
-transmitted. The app talks only to the dashboard URL you configure. Details in
+transmitted. The app talks only to the dashboard URL, the update source and,
+if you switch it on, the MQTT broker you configure. Details in
 [PRIVACY.md](PRIVACY.md).
 
 ## License

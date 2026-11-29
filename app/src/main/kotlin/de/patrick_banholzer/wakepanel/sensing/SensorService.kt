@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
+import de.patrick_banholzer.wakepanel.integration.HaBridge
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.settings.FrameSourceKind
@@ -35,7 +36,8 @@ import java.io.FileDescriptor
 import java.io.PrintWriter
 
 /**
- * Foreground service that keeps detection running while the display is off.
+ * Foreground service that keeps detection running while the display is off, and
+ * the Home Assistant connection with it.
  *
  * Android only allows camera access from the foreground; a foreground service of
  * type "camera", started while the panel is visible, keeps that access when the
@@ -59,6 +61,9 @@ class SensorService : LifecycleService() {
         lifecycleScope.launch {
             app.settingsRepository.settings.filterNotNull().collect { configure(it) }
         }
+        // Home Assistant: lives as long as the panel's service, so the panel's
+        // availability there goes offline when the panel stops.
+        HaBridge(app, lifecycleScope).start()
         lifecycleScope.launch {
             // Skip the current value: only real transitions should suppress detection.
             app.hub.displayState.drop(1).distinctUntilChanged().collect { state ->

@@ -29,6 +29,7 @@ import androidx.webkit.WebViewCompat
 import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
+import de.patrick_banholzer.wakepanel.integration.BridgeStatus
 import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.ScreenPower
@@ -62,6 +63,8 @@ class SettingsActivity : ComponentActivity() {
                 val settings by app.settingsRepository.settings.collectAsState()
                 val diagnostics by app.hub.diagnostics.collectAsState()
                 val update by app.updater.state.collectAsState()
+                val ha by app.haStatus.collectAsState()
+                val mqttPassword by app.secrets.mqttPassword.collectAsState()
                 val s = settings ?: return@MaterialTheme
                 var unlocked by rememberSaveable { mutableStateOf(false) }
                 if (s.pin.isNotEmpty() && !unlocked) {
@@ -75,7 +78,7 @@ class SettingsActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = s,
                         diagnostics = diagnostics,
-                        status = status(update),
+                        status = status(update, ha, mqttPassword != null),
                         actions = actions(s),
                     )
                 }
@@ -92,7 +95,7 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { app.settingsRepository.update(transform) }
     }
 
-    private fun status(update: UpdateState): SettingsStatus {
+    private fun status(update: UpdateState, ha: BridgeStatus, mqttPasswordSet: Boolean): SettingsStatus {
         val power = ScreenPower(this)
         val pm = getSystemService(PowerManager::class.java)
         return SettingsStatus(
@@ -110,6 +113,8 @@ class SettingsActivity : ComponentActivity() {
             versionCode = app.updater.installedVersionCode,
             update = update,
             installer = app.updater.installerOfRecord,
+            ha = ha,
+            mqttPasswordSet = mqttPasswordSet,
         )
     }
 
@@ -154,6 +159,7 @@ class SettingsActivity : ComponentActivity() {
         },
         back = { finish() },
         checkUpdate = { app.updater.checkNow() },
+        setMqttPassword = { app.secrets.setMqttPassword(it) },
         exit = {
             startActivity(
                 Intent(this, KioskActivity::class.java)

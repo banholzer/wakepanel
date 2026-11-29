@@ -4,7 +4,7 @@ Android kiosk browser for wall tablets showing Home Assistant; the display
 wakes on presence (front camera, light sensor) and sleeps when idle.
 Open source, AGPL-3.0-only + CLA + commercial dual licensing (see
 COMMERCIAL.md, CLA.md). Package `de.patrick_banholzer.wakepanel` (debug: `.debug`).
-Tested on a Samsung Galaxy Tab S6 Lite. Repo docs are in English.
+Tested on a Samsung Galaxy Tab S6 Lite (Android 13, One UI 5.1.1). Repo docs are in English.
 
 Machine- and person-specific notes (build machine, test tablet, update
 source) belong in `CLAUDE.local.md`, which is not committed.
@@ -14,7 +14,7 @@ source) belong in `CLAUDE.local.md`, which is not committed.
 - `motion/` pure Kotlin detector + camera simulation (no Android). Detector
   changes need a scenario in `sim/Scenarios.kt` and `ScenarioTest`.
 - `app/` Android app; `src/debug/` holds the adb control receiver.
-- `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`,
+- `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`, `docs/home-assistant.md`,
   `docs/tablet-setup.md`.
 - `tools/panel.sh` adb helper; `tools/updates.sh` update source;
   `tools/mock-dashboard/` test page.

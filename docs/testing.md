@@ -113,6 +113,25 @@ second one within 10 s clears the cache; a downward drag on the scrolled list
 or on the slider (`touch-action: none`) does not; on the list at its top it
 does. `adb shell input swipe 500 300 500 900 600` is a pull on the card.
 
+Home Assistant over MQTT, with a throwaway broker on the build machine (the
+emulator reaches the host's loopback as 10.0.2.2):
+
+```sh
+mkdir -p /tmp/mq && printf 'listener 1883 0.0.0.0\nallow_anonymous true\n' > /tmp/mq/mosquitto.conf
+docker run -d --name wp-mosquitto -p 127.0.0.1:1883:1883 -v /tmp/mq:/mosquitto/config eclipse-mosquitto:2
+docker exec wp-mosquitto mosquitto_sub -t 'homeassistant/#' -t 'wakepanel/#' -v   # in another terminal
+tools/panel.sh cmd --ez mqtt true --es mqtthost 10.0.2.2 --ei mqttport 1883
+docker exec wp-mosquitto mosquitto_pub -t wakepanel/<id>/display/set -m OFF
+docker exec wp-mosquitto mosquitto_pub -t homeassistant/status -m online   # resends everything
+```
+
+Checked on 2026-11-29 (broker with a password): discovery and all states after
+connecting; illuminance and `light_on`/`light_off` events with `adb emu sensor
+set light`; presence on with `--es sim walk`, off 60 s later; display, brightness,
+volume, timeout and reload commands; everything again after `homeassistant/status
+online`; `offline` from the last will within seconds of `kill -9` on the app,
+`online` again when the service restarted; `offline` when MQTT is switched off.
+
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew
 and the boxes did not).

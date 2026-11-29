@@ -67,6 +67,14 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val autoInstall = booleanPreferencesKey("auto_install")
         val updateInterval = intPreferencesKey("update_interval_min")
         val updateWhileAwake = booleanPreferencesKey("update_while_awake")
+        val mqttEnabled = booleanPreferencesKey("mqtt_enabled")
+        val mqttHost = stringPreferencesKey("mqtt_host")
+        val mqttPort = intPreferencesKey("mqtt_port")
+        val mqttTls = booleanPreferencesKey("mqtt_tls")
+        val mqttUser = stringPreferencesKey("mqtt_user")
+        val haDeviceId = stringPreferencesKey("ha_device_id")
+        val haDeviceName = stringPreferencesKey("ha_device_name")
+        val presenceClear = intPreferencesKey("presence_clear_sec")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -97,6 +105,14 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             autoInstall = p[Keys.autoInstall] ?: d.autoInstall,
             updateIntervalMin = p[Keys.updateInterval] ?: d.updateIntervalMin,
             updateWhileAwake = p[Keys.updateWhileAwake] ?: d.updateWhileAwake,
+            mqttEnabled = p[Keys.mqttEnabled] ?: d.mqttEnabled,
+            mqttHost = p[Keys.mqttHost] ?: d.mqttHost,
+            mqttPort = p[Keys.mqttPort] ?: d.mqttPort,
+            mqttTls = p[Keys.mqttTls] ?: d.mqttTls,
+            mqttUser = p[Keys.mqttUser] ?: d.mqttUser,
+            haDeviceId = p[Keys.haDeviceId] ?: d.haDeviceId,
+            haDeviceName = p[Keys.haDeviceName] ?: d.haDeviceName,
+            presenceClearSec = p[Keys.presenceClear] ?: d.presenceClearSec,
         )
     }
 
@@ -126,6 +142,14 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.autoInstall] = s.autoInstall
         p[Keys.updateInterval] = s.updateIntervalMin
         p[Keys.updateWhileAwake] = s.updateWhileAwake
+        p[Keys.mqttEnabled] = s.mqttEnabled
+        p[Keys.mqttHost] = s.mqttHost
+        p[Keys.mqttPort] = s.mqttPort
+        p[Keys.mqttTls] = s.mqttTls
+        p[Keys.mqttUser] = s.mqttUser
+        p[Keys.haDeviceId] = s.haDeviceId
+        p[Keys.haDeviceName] = s.haDeviceName
+        p[Keys.presenceClear] = s.presenceClearSec
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

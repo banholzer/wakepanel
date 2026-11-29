@@ -75,6 +75,19 @@ data class PanelSettings(
     val updateIntervalMin: Int = if (BuildConfig.DEV_UPDATES) 5 else 360,
     /** Also check and install while the display is on (development: every change arrives quickly). */
     val updateWhileAwake: Boolean = BuildConfig.DEV_UPDATES,
+
+    /** Home Assistant over MQTT (see integration/HaBridge). The password is in SecretStore. */
+    val mqttEnabled: Boolean = false,
+    val mqttHost: String = "",
+    val mqttPort: Int = 1883,
+    val mqttTls: Boolean = false,
+    val mqttUser: String = "",
+    /** Device id in topics and unique ids; generated when MQTT is first switched on. */
+    val haDeviceId: String = "",
+    /** Device name in Home Assistant; empty: "WakePanel" and the model. */
+    val haDeviceName: String = "",
+    /** Occupancy goes off this long after the last motion or touch. */
+    val presenceClearSec: Int = 60,
 ) {
     val detectionWanted: Boolean get() = cameraWake || useLightSensor
 
@@ -86,5 +99,6 @@ data class PanelSettings(
 
     companion object {
         val IDLE_PRESETS_SEC = listOf(15, 30, 60, 120, 300, 600, 1800, 0)
+        val PRESENCE_PRESETS_SEC = listOf(30, 60, 120, 300, 600)
     }
 }

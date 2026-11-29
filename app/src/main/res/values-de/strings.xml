@@ -114,4 +114,46 @@
     <string name="status_install">Darf Updates installieren</string>
     <string name="install_hint">Android-Einstellung „Unbekannte Apps installieren“ für WakePanel. Damit laufen Updates ohne Rückfrage (ab Android 12).</string>
     <string name="action_install">Installieren von Updates erlauben</string>
+
+    <!-- Home Assistant (MQTT) -->
+    <string name="section_home_assistant">Home Assistant</string>
+    <string name="mqtt_hint">Über einen MQTT-Broker (etwa das Mosquitto-Add-on) erscheint das Panel in Home Assistant als Gerät: Anwesenheit, Raumlicht, Akku, Display und mehr. Home Assistant kann das Display schalten, das Dashboard neu laden und Einstellungen ändern. Wer auf dem Broker senden darf, kann das Panel steuern.</string>
+    <string name="mqtt_enabled">Mit Home Assistant verbinden (MQTT)</string>
+    <string name="mqtt_host">Broker (Hostname oder IP-Adresse)</string>
+    <string name="mqtt_port">Port</string>
+    <string name="mqtt_tls">Verschlüsselt (TLS)</string>
+    <string name="mqtt_tls_hint">Meist Port 8883. Android muss dem Zertifikat des Brokers vertrauen.</string>
+    <string name="mqtt_user">Benutzername</string>
+    <string name="mqtt_password">Passwort</string>
+    <string name="mqtt_password_set">Gespeichert (zum Ersetzen eingeben)</string>
+    <string name="mqtt_password_none">Keins gespeichert</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="ha_device_name">Gerätename in Home Assistant</string>
+    <string name="presence_clear">Anwesenheit endet nach</string>
+    <string name="mqtt_status_off">Nicht verbunden</string>
+    <string name="mqtt_status_connecting">Verbinde mit %1$s …</string>
+    <string name="mqtt_status_connected">Verbunden mit %1$s</string>
+    <string name="mqtt_status_failed">Nicht verbunden: %1$s</string>
+    <string name="ha_device_id">Geräte-ID: %1$s</string>
+    <string name="ha_occupancy">Anwesenheit</string>
+    <string name="ha_room_light">Raumlicht</string>
+    <string name="ha_illuminance">Helligkeit</string>
+    <string name="ha_display">Display</string>
+    <string name="ha_battery">Akku</string>
+    <string name="ha_charging">Lädt</string>
+    <string name="ha_power_source">Stromquelle</string>
+    <string name="ha_battery_health">Akkuzustand</string>
+    <string name="ha_battery_voltage">Akkuspannung</string>
+    <string name="ha_power_save">Energiesparmodus</string>
+    <string name="ha_storage_free">Freier Speicher</string>
+    <string name="ha_memory_free">Freier Arbeitsspeicher</string>
+    <string name="ha_wifi_signal">WLAN-Signal</string>
+    <string name="ha_ip_address">IP-Adresse</string>
+    <string name="ha_boot_time">Gestartet</string>
+    <string name="ha_webview">WebView</string>
+    <string name="ha_reload">Dashboard neu laden</string>
+    <string name="ha_url">Dashboard-URL</string>
+    <string name="ha_idle_timeout">Display-Timeout</string>
+    <string name="ha_camera_wake">Bei Bewegung wecken</string>
+    <string name="ha_volume">Lautstärke</string>
 </resources>
