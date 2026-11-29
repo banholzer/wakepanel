@@ -64,6 +64,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val frameSource = stringPreferencesKey("frame_source")
         val updateUrl = stringPreferencesKey("update_url")
         val autoUpdate = booleanPreferencesKey("auto_update")
+        val autoInstall = booleanPreferencesKey("auto_install")
         val updateInterval = intPreferencesKey("update_interval_min")
         val updateWhileAwake = booleanPreferencesKey("update_while_awake")
     }
@@ -93,6 +94,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             frameSource = enumOr(p[Keys.frameSource], d.frameSource),
             updateUrl = p[Keys.updateUrl] ?: d.updateUrl,
             autoUpdate = p[Keys.autoUpdate] ?: d.autoUpdate,
+            autoInstall = p[Keys.autoInstall] ?: d.autoInstall,
             updateIntervalMin = p[Keys.updateInterval] ?: d.updateIntervalMin,
             updateWhileAwake = p[Keys.updateWhileAwake] ?: d.updateWhileAwake,
         )
@@ -121,6 +123,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.frameSource] = s.frameSource.name
         p[Keys.updateUrl] = s.updateUrl
         p[Keys.autoUpdate] = s.autoUpdate
+        p[Keys.autoInstall] = s.autoInstall
         p[Keys.updateInterval] = s.updateIntervalMin
         p[Keys.updateWhileAwake] = s.updateWhileAwake
     }

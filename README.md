@@ -5,11 +5,11 @@ Its main feature: **the display turns off when nobody is around and wakes up
 when someone walks in or the light goes on**, using the front camera and the
 ambient light sensor. No motion sensor, no cloud, no extra hardware.
 
-> **Status: pre-alpha.** Everything below works in the Android emulator with a
-> simulated camera, and the detector is tested against simulated camera
-> streams. It has not yet run on real tablets. See
-> [docs/hardware-checklist.md](docs/hardware-checklist.md) for what still needs
-> real hardware.
+> **Status: pre-alpha.** Tested on a **Samsung Galaxy Tab S6 Lite** (without
+> device owner, so without the hard kiosk lock) and in the Android emulator
+> with a simulated camera; the detector is also tested against simulated
+> camera streams. See [docs/hardware-checklist.md](docs/hardware-checklist.md)
+> for what still needs checking on more hardware.
 
 ## Features
 
@@ -106,8 +106,10 @@ Two ways, both set up once per tablet:
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION`). Without device owner, coming back
   after the update also needs "Display over other apps" (Android blocks
   activity starts from the background otherwise). Where Android would still
-  ask, the update is only reported; "Check and install now" installs it with
-  the dialog. For development, the settings offer a 5-minute interval and
+  ask, or "Install updates automatically" is off, the panel asks the next
+  time its display is on: *Install* or *Later* (asked again for the next
+  version), and where permissions are missing it says which ones to allow.
+  "Check and install now" in the settings installs right away. For development, the settings offer a 5-minute interval and
   "also while the display is on".
 
   A tablet does not need a factory reset or a cable for this: install the APK

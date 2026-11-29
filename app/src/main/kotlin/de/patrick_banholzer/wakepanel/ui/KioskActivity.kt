@@ -5,6 +5,7 @@ package de.patrick_banholzer.wakepanel.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -36,6 +37,7 @@ import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
+import de.patrick_banholzer.wakepanel.update.UpdateState
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -43,7 +45,8 @@ import kotlinx.coroutines.launch
 /**
  * The panel: a full-screen web view of the dashboard, a black overlay for the
  * dimmed state, the hidden corner gesture into the settings, and pull to
- * refresh (a second pull soon after also clears the cache).
+ * refresh (a second pull soon after also clears the cache). When an update
+ * waits for a confirmation, the panel asks while its display is on.
  *
  * The window keeps the screen on while visible, so Android never times out or
  * dims it on its own; the idle timer in [de.patrick_banholzer.wakepanel.power.WakeController]
@@ -61,6 +64,9 @@ class KioskActivity : ComponentActivity() {
     private val cornerTaps = CornerTapDetector()
     private var loadedUrl: String? = null
     private var settingsLaunchedForSetup = false
+    private var updatePrompt: AlertDialog? = null
+    /** The update version someone answered "Later" to; asked again for the next one. */
+    private var updatePostponedFor = 0L
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -140,6 +146,12 @@ class KioskActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(app.updater.state, app.hub.displayState) { u, d -> u to d }
+                    .collect { (u, d) -> renderUpdatePrompt(u, d) }
+            }
+        }
+        lifecycleScope.launch {
             app.settingsRepository.settings.filterNotNull().collect {
                 // Leave lock task before the allowlist is cleared: Android ends a locked
                 // task whose package loses its allowlisting, and the panel would close.
@@ -187,6 +199,7 @@ class KioskActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        dismissUpdatePrompt()
         web.persistCookies()
         // The web view keeps running: no onPause(), so the dashboard stays live while dark.
     }
@@ -248,6 +261,48 @@ class KioskActivity : ComponentActivity() {
             else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
         window.attributes = lp
+    }
+
+    private fun renderUpdatePrompt(u: UpdateState, display: DisplayState) {
+        val offer = u as? UpdateState.Available
+        when {
+            // Gone dark, or the update went on (installing, failed): stop asking. A check
+            // repeating in the background (Checking) leaves an open question open.
+            display == DisplayState.ASLEEP || (offer == null && u !is UpdateState.Checking) -> dismissUpdatePrompt()
+            offer != null && offer.versionCode != updatePostponedFor && updatePrompt == null -> showUpdatePrompt(offer)
+        }
+    }
+
+    private fun showUpdatePrompt(offer: UpdateState.Available) {
+        val updater = app.updater
+        // Ask about permissions only where automatic installs are wanted but cannot work.
+        val missingPermissions = app.settingsRepository.current.autoInstall &&
+            !(updater.canInstallSilently && updater.canRelaunchAfterUpdate)
+        val text = getString(R.string.update_prompt_message, offer.versionName) +
+            if (missingPermissions) "\n\n" + getString(R.string.update_prompt_permissions) else ""
+        val postpone = { updatePostponedFor = offer.versionCode }
+        updatePrompt = AlertDialog.Builder(this)
+            .setTitle(R.string.update_prompt_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.action_install_now) { _, _ -> updater.installPending() }
+            .setNegativeButton(R.string.action_later) { _, _ -> postpone() }
+            .apply {
+                if (missingPermissions) {
+                    setNeutralButton(R.string.action_open_settings) { _, _ ->
+                        startActivity(Intent(this@KioskActivity, SettingsActivity::class.java))
+                    }
+                }
+            }
+            .setOnCancelListener { postpone() }
+            .setOnDismissListener { updatePrompt = null }
+            .show()
+        // Touches on the dialog do not pass the panel's idle timer; give the reader time.
+        app.hub.onUserActivity()
+    }
+
+    private fun dismissUpdatePrompt() {
+        updatePrompt?.dismiss()
+        updatePrompt = null
     }
 
     private fun onPull() {

@@ -41,8 +41,11 @@ sealed interface UpdateState {
     data object Checking : UpdateState
     data class UpToDate(val versionName: String) : UpdateState
 
-    /** Found, but not installed automatically (no device owner rights: Android would ask). */
-    data class Available(val versionName: String) : UpdateState
+    /**
+     * Found and downloaded, but not installed automatically: automatic installs are off,
+     * or Android would ask. The panel asks whoever is in front of it ([Updater.installPending]).
+     */
+    data class Available(val versionName: String, val versionCode: Long) : UpdateState
     data class Installing(val versionName: String) : UpdateState
 
     /** Without device owner rights Android asks the user to confirm the install. */
@@ -69,6 +72,9 @@ class Updater(
     val state: StateFlow<UpdateState> = _state.asStateFlow()
     private val running = Mutex()
     private var lastCheckMs: Long? = null
+
+    /** The last update found and verified but not installed yet. */
+    @Volatile private var pending: Pair<UpdateManifest, File>? = null
 
     /** Sessions this app abandoned itself; their ABORTED result is not a failure. */
     private val abandoned = mutableSetOf<Int>()
@@ -101,6 +107,21 @@ class Updater(
         scope.launch { check(manual = true) }
     }
 
+    /** Installs the update the panel offered ([UpdateState.Available]), with Android's dialog if it wants one. */
+    fun installPending() {
+        if (!BuildConfig.SELF_UPDATE) return
+        scope.launch {
+            val p = pending?.takeIf { it.second.isFile }
+            if (p == null) check(manual = true) else install(p.first, p.second, automatic = false)
+        }
+    }
+
+    /** Whether an update can install without Android asking (see [mayInstallSilently]). */
+    val canInstallSilently: Boolean get() = mayInstallSilently()
+
+    /** Whether the panel can come back by itself after an update: device owner, or "Display over other apps". */
+    val canRelaunchAfterUpdate: Boolean get() = isDeviceOwner() || android.provider.Settings.canDrawOverlays(context)
+
     private suspend fun check(manual: Boolean) {
         if (!running.tryLock()) return
         try {
@@ -126,13 +147,22 @@ class Updater(
             result.fold(
                 onSuccess = { found ->
                     if (found == null) {
+                        pending = null
                         _state.value = UpdateState.UpToDate(BuildConfig.VERSION_NAME)
                         if (manual) hub.log(EventSource.SYSTEM, "update: up to date")
-                    } else if (manual || mayInstallSilently()) {
-                        install(found.first, found.second, automatic = !manual)
                     } else {
-                        _state.value = UpdateState.Available(found.first.versionName)
-                        hub.log(EventSource.SYSTEM, "update: ${found.first.versionName} available")
+                        pending = found
+                        val action = UpdatePolicy.actionWhenFound(
+                            manual = manual,
+                            autoInstall = settings.current.autoInstall,
+                            silentPossible = mayInstallSilently(),
+                        )
+                        if (action == UpdatePolicy.FoundAction.INSTALL) {
+                            install(found.first, found.second, automatic = !manual)
+                        } else {
+                            _state.value = UpdateState.Available(found.first.versionName, found.first.versionCode)
+                            hub.log(EventSource.SYSTEM, "update: ${found.first.versionName} available, asking")
+                        }
                     }
                 },
                 onFailure = { fail(it.message ?: it.javaClass.simpleName) },
@@ -145,6 +175,8 @@ class Updater(
     /** Downloads and verifies the APK the manifest offers, or returns null when it is not newer. */
     private fun verifiedApk(manifest: UpdateManifest, manifestUrl: String): File? {
         if (!manifest.isUpdateFor(context.packageName, installedVersionCode)) return null
+        // Offered already and not installed yet: no need to download it again at every check.
+        pending?.let { (m, f) -> if (m == manifest && f.isFile) return f }
 
         val apk = File(context.cacheDir, "update.apk")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -249,7 +281,7 @@ class Updater(
                 abandoned += sessionId
                 runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
                 consumeRelaunch(context)
-                _state.value = UpdateState.Available(versionName)
+                _state.value = UpdateState.Available(versionName, pending?.first?.versionCode ?: 0L)
                 hub.log(EventSource.SYSTEM, "update: $versionName needs a confirmation (installer: ${installerOfRecord ?: "adb"})")
             } else {
                 _state.value = UpdateState.WaitingForConfirmation(versionName)

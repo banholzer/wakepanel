@@ -219,7 +219,7 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                 }
                 SwitchRow(
                     stringResource(R.string.auto_update),
-                    stringResource(if (status.deviceOwner) R.string.auto_update_owner else R.string.auto_update_no_owner),
+                    stringResource(R.string.auto_update_hint),
                     s.autoUpdate,
                 ) { v -> up { it.copy(autoUpdate = v) } }
                 if (s.autoUpdate) {
@@ -230,6 +230,11 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                     SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
                         up { it.copy(updateWhileAwake = v) }
                     }
+                    SwitchRow(
+                        stringResource(R.string.auto_install),
+                        stringResource(if (status.deviceOwner) R.string.auto_install_owner else R.string.auto_install_no_owner),
+                        s.autoInstall,
+                    ) { v -> up { it.copy(autoInstall = v) } }
                 }
                 StatusRow(stringResource(R.string.status_install), status.installAllowed)
                 if (!status.deviceOwner) Hint(stringResource(R.string.install_hint))

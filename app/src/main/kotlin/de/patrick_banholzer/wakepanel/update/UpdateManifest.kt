@@ -94,4 +94,15 @@ object UpdatePolicy {
         enabled: Boolean,
     ): Boolean =
         enabled && (displayAsleep || whileAwake) && (lastCheckMs == null || nowMs - lastCheckMs >= intervalMs)
+
+    enum class FoundAction { INSTALL, ASK }
+
+    /**
+     * What to do with an update a check found: "Check and install now" installs
+     * (with Android's dialog if it wants one); an automatic check installs only when
+     * automatic installs are on and Android lets it install silently. Otherwise the
+     * panel asks.
+     */
+    fun actionWhenFound(manual: Boolean, autoInstall: Boolean, silentPossible: Boolean): FoundAction =
+        if (manual || (autoInstall && silentPossible)) FoundAction.INSTALL else FoundAction.ASK
 }

@@ -64,8 +64,13 @@ data class PanelSettings(
 
     /** Update source: a directory URL with version.properties and the APK; empty = no updates. */
     val updateUrl: String = BuildConfig.DEFAULT_UPDATE_URL,
-    /** Check the update source while the display is off, and install silently as device owner. */
+    /** Check the update source at [updateIntervalMin], while the display is off. */
     val autoUpdate: Boolean = true,
+    /**
+     * Install what an automatic check finds without asking, where Android allows it
+     * (device owner, or "Install unknown apps" on Android 12+). Otherwise the panel asks.
+     */
+    val autoInstall: Boolean = true,
     /** Minutes between automatic checks, see [de.patrick_banholzer.wakepanel.update.UpdatePolicy.INTERVALS_MIN]. */
     val updateIntervalMin: Int = if (BuildConfig.DEV_UPDATES) 5 else 360,
     /** Also check and install while the display is on (development: every change arrives quickly). */

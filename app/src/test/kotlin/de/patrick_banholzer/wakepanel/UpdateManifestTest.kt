@@ -40,6 +40,16 @@ class UpdateManifestTest {
     }
 
     @Test
+    fun automaticChecksInstallOnlyWhenAllowedAndSilent() {
+        fun act(manual: Boolean, auto: Boolean, silent: Boolean) = UpdatePolicy.actionWhenFound(manual, auto, silent)
+        assertEquals(UpdatePolicy.FoundAction.INSTALL, act(manual = false, auto = true, silent = true))
+        assertEquals(UpdatePolicy.FoundAction.ASK, act(manual = false, auto = true, silent = false))
+        assertEquals(UpdatePolicy.FoundAction.ASK, act(manual = false, auto = false, silent = true))
+        // "Check and install now" always installs, with Android's dialog if needed.
+        assertEquals(UpdatePolicy.FoundAction.INSTALL, act(manual = true, auto = false, silent = false))
+    }
+
+    @Test
     fun aManifestCanMoveTheSource() {
         assertEquals(null, UpdateManifest.parse(text()).movedFrom("http://10.0.0.5:8765/debug/"))
         val moved = UpdateManifest.parse(text() + "\nupdateUrl=https://example.org/wp/debug/")

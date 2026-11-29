@@ -4,27 +4,29 @@ Android kiosk browser for wall tablets showing Home Assistant; the display
 wakes on presence (front camera, light sensor) and sleeps when idle.
 Open source, AGPL-3.0-only + CLA + commercial dual licensing (see
 COMMERCIAL.md, CLA.md). Package `de.patrick_banholzer.wakepanel` (debug: `.debug`).
-First target device: Samsung Galaxy Tab S6 Lite. Repo docs are in English;
-talk to the user in German.
+Tested on a Samsung Galaxy Tab S6 Lite. Repo docs are in English.
+
+Machine- and person-specific notes (build machine, test tablet, update
+source) belong in `CLAUDE.local.md`, which is not committed.
 
 ## Layout
 
 - `motion/` pure Kotlin detector + camera simulation (no Android). Detector
   changes need a scenario in `sim/Scenarios.kt` and `ScenarioTest`.
 - `app/` Android app; `src/debug/` holds the adb control receiver.
-- `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`.
-- `tools/panel.sh` adb helper; `tools/mock-dashboard/` test page.
+- `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`,
+  `docs/tablet-setup.md`.
+- `tools/panel.sh` adb helper; `tools/updates.sh` update source;
+  `tools/mock-dashboard/` test page.
 
 ## Build environment
 
-- JDK 17+ (21 recommended), e.g. via `org.gradle.java.home` in
-  `~/.gradle/gradle.properties`.
-- Android SDK: `~/Android/Sdk` (`local.properties`, not committed).
-  compileSdk 37.2 (current Compose needs it), targetSdk 36, minSdk 26.
-- Emulator AVD `wp34` (API 34 google_apis, 1920x1200, 2 GB RAM, emulated
-  front camera). Start it as a background task, never with `&` (the shell
-  kills it). 3 GB / 2560x1600 got OOM-killed: run `./gradlew --stop` after
-  builds while the emulator runs.
+- JDK 17+ (21 recommended); compileSdk 37.2 (current Compose needs it),
+  targetSdk 36, minSdk 26. Android SDK path in `local.properties` (not committed).
+- Emulator: a 1920x1200 tablet AVD with 2 GB RAM and an emulated front camera
+  (docs/testing.md). Start it as a background task, never with `&` (the shell
+  kills it). Larger AVDs got OOM-killed during builds: run `./gradlew --stop`
+  after builds while the emulator runs.
 - Never `pkill -f` with a pattern that also appears in your own command line.
 
 ## Commands
@@ -51,12 +53,11 @@ talk to the user in German.
   first (`KioskActivity` does).
 - Self-update needs the same signing key: debug builds from one machine
   (`~/.android/debug.keystore`) update each other; CI builds cannot update them.
-- Update source: `tools/updates.sh publish|serve|status` on the build machine, files in
-  `~/wakepanel-updates/` (also served on port 8765 by the systemd user service
-  `wakepanel-updates`). `~/.config/wakepanel/updates.env` sends publishes to
-  GitHub Pages: public repo `banholzer/wakepanel-updates`, URL
-  https://banholzer.github.io/wakepanel-updates/ (force-pushed, one commit).
+- Update sources: `tools/updates.sh publish|serve|status`; optional GitHub
+  Pages target via `~/.config/wakepanel/updates.env` (README, "Self-update").
   Panels follow `updateUrl` in `version.properties` to a new source.
+  `WAKEPANEL_CONFIG=/dev/null WAKEPANEL_UPDATES=<dir>` publishes a test source
+  without touching the real one.
 - WebView follows the system font scale (text grows, HA's boxes do not):
   `textZoom = 100` is set on purpose.
 - SwipeRefreshLayout records the gesture start only on an ACTION_DOWN it does
@@ -65,11 +66,7 @@ talk to the user in German.
 - Silent self-update without device owner needs
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest plus "Install unknown
   apps"; the relaunch after it needs "Display over other apps" (otherwise
-  `BAL_BLOCK`).
-
-## Deploying to the test tablet
-
-The test tablet pulls debug builds from GitHub Pages (Settings → Updates,
-every 5 minutes, also while awake); the build machine publishes them there. After a change that builds and passes its
-tests, run `tools/updates.sh publish debug` so it arrives there; say so in
-the reply. Do not publish builds that fail tests.
+  `BAL_BLOCK`). Where that is missing, or "Install updates automatically" is
+  off, the panel asks (dialog while the display is on).
+- The emulator's idle timeout may be left at a few seconds by earlier tests:
+  a dialog disappears with the display. `tools/panel.sh cmd --ei idle 300`.

@@ -14,7 +14,8 @@
 #
 # GitHub Pages instead of this machine: set WAKEPANEL_PAGES_URL (the site's base
 # URL, e.g. https://<user>.github.io/wakepanel-updates/) and WAKEPANEL_PAGES_REPO
-# (its git URL), in the environment or in ~/.config/wakepanel/updates.env. Then
+# (its git URL), in the environment or in ~/.config/wakepanel/updates.env
+# (another file: $WAKEPANEL_CONFIG; values from the file win). Then
 # publish builds that URL in, and also pushes the latest APK of each variant to
 # that repository as a single commit (force-pushed, so its history stays small).
 # Each version.properties names its URL as updateUrl; panels that still use
@@ -29,7 +30,7 @@ cd "$(dirname "$0")/.."
 DIR="${WAKEPANEL_UPDATES:-$HOME/wakepanel-updates}"
 PORT_DEFAULT=8765
 EPOCH=1767225600 # 2026-01-01T00:00:00Z, same as app/build.gradle.kts
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/wakepanel/updates.env"
+CONFIG="${WAKEPANEL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/wakepanel/updates.env}" # /dev/null: none
 # shellcheck source=/dev/null
 [[ -f "$CONFIG" ]] && source "$CONFIG"
 PAGES_URL="${WAKEPANEL_PAGES_URL:-}"
@@ -191,5 +192,5 @@ case "${1:-}" in
   serve) shift; serve "$@" ;;
   status) shift; status_url "$@" ;;
   install-service) install_service ;;
-  *) sed -n '3,21p' "$0"; exit 1 ;;
+  *) sed -n '3,22p' "$0"; exit 1 ;;
 esac

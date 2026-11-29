@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
  *   --ez kiosk <bool>           --ez home <bool>
  *   --ez pull <bool>            (pull to refresh)
  *   --es pin <digits or empty>
- *   --es updateurl <url>        --ez autoupdate <bool>
+ *   --es updateurl <url>        --ez autoupdate <bool>      --ez autoinstall <bool>
  *   --ei updateinterval <min>   --ez updateawake <bool>
  *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
@@ -57,6 +57,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("pull")) intent.getBooleanExtra("pull", true).let { v -> changes += { it.copy(pullToRefresh = v) } }
         if (intent.hasExtra("updateawake")) intent.getBooleanExtra("updateawake", false).let { v -> changes += { it.copy(updateWhileAwake = v) } }
         if (intent.hasExtra("autoupdate")) intent.getBooleanExtra("autoupdate", true).let { v -> changes += { it.copy(autoUpdate = v) } }
+        if (intent.hasExtra("autoinstall")) intent.getBooleanExtra("autoinstall", true).let { v -> changes += { it.copy(autoInstall = v) } }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }
 
         if (intent.getBooleanExtra("releaseowner", false)) {
