@@ -51,9 +51,12 @@ talk to the user in German.
   first (`KioskActivity` does).
 - Self-update needs the same signing key: debug builds from one machine
   (`~/.android/debug.keystore`) update each other; CI builds cannot update them.
-- Update source on the build machine: `tools/updates.sh publish|serve|status`, files in
-  `~/wakepanel-updates/`, served by the systemd user service
-  `wakepanel-updates` (port 8765).
+- Update source: `tools/updates.sh publish|serve|status` on the build machine, files in
+  `~/wakepanel-updates/` (also served on port 8765 by the systemd user service
+  `wakepanel-updates`). `~/.config/wakepanel/updates.env` sends publishes to
+  GitHub Pages: public repo `banholzer/wakepanel-updates`, URL
+  https://banholzer.github.io/wakepanel-updates/ (force-pushed, one commit).
+  Panels follow `updateUrl` in `version.properties` to a new source.
 - WebView follows the system font scale (text grows, HA's boxes do not):
   `textZoom = 100` is set on purpose.
 - SwipeRefreshLayout records the gesture start only on an ACTION_DOWN it does
@@ -66,7 +69,7 @@ talk to the user in German.
 
 ## Deploying to the test tablet
 
-The test tablet pulls debug builds from one machine (Settings → Updates, every
-5 minutes, also while awake). After a change that builds and passes its
+The test tablet pulls debug builds from GitHub Pages (Settings → Updates,
+every 5 minutes, also while awake); the build machine publishes them there. After a change that builds and passes its
 tests, run `tools/updates.sh publish debug` so it arrives there; say so in
 the reply. Do not publish builds that fail tests.

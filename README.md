@@ -126,7 +126,24 @@ tools/updates.sh status               # what is published, and the URL for the p
 ```
 
 Enter `http://<this-host>:8765/debug/` (or `/release/`) under *Settings →
-Updates*. Only an APK signed with the same key as the installed app installs:
+Updates*.
+
+The update source can also be a GitHub Pages site, so panels get updates while
+your computer is off and over HTTPS. Create a public repository for it (Pages
+on a private one needs a paid plan), enable Pages for its `main` branch, and
+put both URLs into `~/.config/wakepanel/updates.env`:
+
+```sh
+WAKEPANEL_PAGES_URL=https://<user>.github.io/<repo>/
+WAKEPANEL_PAGES_REPO=https://github.com/<user>/<repo>.git
+```
+
+`tools/updates.sh publish` then builds the Pages URL in and pushes the latest
+APK of each variant there, replacing the repository's history each time. The
+build is still signed on your computer, so the key never leaves it. Every
+`version.properties` names its source as `updateUrl`; a panel that finds a
+different URL there switches to it, so panels move to a new source on their
+own. Only an APK signed with the same key as the installed app installs:
 debug builds from one computer update each other, release builds need the
 same release key. A CI build is signed with another key and cannot update a
 locally built panel. Turn self-update off for store builds with

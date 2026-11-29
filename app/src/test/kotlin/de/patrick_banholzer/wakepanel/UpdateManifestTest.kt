@@ -40,6 +40,16 @@ class UpdateManifestTest {
     }
 
     @Test
+    fun aManifestCanMoveTheSource() {
+        assertEquals(null, UpdateManifest.parse(text()).movedFrom("http://10.0.0.5:8765/debug/"))
+        val moved = UpdateManifest.parse(text() + "\nupdateUrl=https://example.org/wp/debug/")
+        assertEquals("https://example.org/wp/debug/", moved.movedFrom("http://10.0.0.5:8765/debug/"))
+        // Already there, with or without the trailing slash: nothing to do.
+        assertEquals(null, moved.movedFrom("https://example.org/wp/debug"))
+        assertThrows(IllegalArgumentException::class.java) { UpdateManifest.parse(text() + "\nupdateUrl=file:///sdcard/") }
+    }
+
+    @Test
     fun rejectsBrokenManifests() {
         assertThrows(IllegalArgumentException::class.java) { UpdateManifest.parse("versionCode=3") }
         assertThrows(IllegalArgumentException::class.java) { UpdateManifest.parse(text(code = "abc")) }

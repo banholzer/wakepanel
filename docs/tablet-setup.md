@@ -10,7 +10,8 @@ Android is similar.
 On the computer that serves updates, `tools/updates.sh publish debug` (and
 `install-service`, see below). Then on the tablet:
 
-1. Open `http://<computer>:8765/` in the browser and tap "Install debug build".
+1. Open `http://<computer>:8765/` in the browser (or the GitHub Pages URL, if
+   updates are published there, see README) and tap "Install debug build".
 2. Android asks to allow the browser to install unknown apps: allow it, then
    install.
 
@@ -55,6 +56,8 @@ off "Scan apps with Play Protect". This switches the scan off for every app on
 the tablet; turn it back on when the tablet no longer gets development builds.
 
 ## On the update source (computer)
+
+Not needed with GitHub Pages as the update source (README, "Self-update").
 
 The tablet must reach it: on a machine with a firewall, allow the port from
 the LAN, for example `sudo ufw allow from 192.168.0.0/16 to any port 8765 proto tcp`.

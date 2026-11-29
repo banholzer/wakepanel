@@ -111,7 +111,18 @@ class Updater(
                 return
             }
             _state.value = UpdateState.Checking
-            val result = withContext(Dispatchers.IO) { runCatching { fetchAndVerify(source) } }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val manifestUrl = UpdateManifest.manifestUrl(source)
+                    val manifest = UpdateManifest.parse(String(download(manifestUrl, MAX_MANIFEST_BYTES), Charsets.UTF_8))
+                    manifest.movedFrom(source)?.let { moved ->
+                        // Takes effect with the next check; this one finishes from the old source.
+                        settings.update { it.copy(updateUrl = moved) }
+                        hub.log(EventSource.SYSTEM, "update: source moved to $moved")
+                    }
+                    verifiedApk(manifest, manifestUrl)?.let { manifest to it }
+                }
+            }
             result.fold(
                 onSuccess = { found ->
                     if (found == null) {
@@ -131,10 +142,8 @@ class Updater(
         }
     }
 
-    /** Returns the verified APK and its manifest, or null when there is nothing newer. */
-    private fun fetchAndVerify(source: String): Pair<UpdateManifest, File>? {
-        val manifestUrl = UpdateManifest.manifestUrl(source)
-        val manifest = UpdateManifest.parse(String(download(manifestUrl, MAX_MANIFEST_BYTES), Charsets.UTF_8))
+    /** Downloads and verifies the APK the manifest offers, or returns null when it is not newer. */
+    private fun verifiedApk(manifest: UpdateManifest, manifestUrl: String): File? {
         if (!manifest.isUpdateFor(context.packageName, installedVersionCode)) return null
 
         val apk = File(context.cacheDir, "update.apk")
@@ -171,7 +180,7 @@ class Updater(
             ?: throw IOException("not an APK")
         if (info.packageName != context.packageName) throw IOException("APK is for ${info.packageName}")
         if (PackageInfoCompat.getLongVersionCode(info) != manifest.versionCode) throw IOException("APK version does not match $UPDATE_FILE")
-        return manifest to apk
+        return apk
     }
 
     /**
