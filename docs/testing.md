@@ -139,6 +139,12 @@ Camera pictures, checked 2026-11-29 with `-camera-front emulated`
 app, about 4 pictures a second on the stream, viewer and "left" in the event
 log, a 28 kB JPEG on `wakepanel/<id>/camera`.
 
+On the Galaxy Tab S6 Lite with the real Home Assistant (Mosquitto add-on, a
+Home Assistant user as broker login), 2026-11-29: the device came up with all
+entities and plausible values; the motion picture was upright with natural
+colours; `light.turn_on` / `turn_off` on the display entity woke and darkened
+the panel, confirmed by its own state.
+
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew
 and the boxes did not).
