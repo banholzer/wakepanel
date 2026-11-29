@@ -41,7 +41,9 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
 - **Home Assistant over MQTT** (optional): the panel appears as a device with
   presence, room light, illuminance, battery, display (on/off, brightness) and
   diagnostics, and can be controlled from automations (display, reload,
-  dashboard URL, timeout, volume). See [docs/home-assistant.md](docs/home-assistant.md).
+  dashboard URL, timeout, volume). Optional camera pictures: a password-protected
+  MJPEG stream and snapshot, and a picture on motion. See
+  [docs/home-assistant.md](docs/home-assistant.md).
 - Live calibration view: what the camera sees (as blocks), what changed, and
   every number the detector uses, plus an event log.
 - English and German.
@@ -198,8 +200,8 @@ control channel (`tools/panel.sh`).
 
 ## Privacy
 
-Camera frames are analysed in memory on the device and never stored or
-transmitted. The app talks only to the dashboard URL, the update source and,
+Camera frames are analysed in memory on the device and never stored; they
+leave the panel only if you switch on camera pictures (off by default). The app talks only to the dashboard URL, the update source and,
 if you switch it on, the MQTT broker you configure. Details in
 [PRIVACY.md](PRIVACY.md).
 

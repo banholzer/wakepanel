@@ -47,6 +47,8 @@
 | `integration/HaBridge` | Home Assistant over MQTT, run by `SensorService`: discovery, states once a second when changed, commands; reconnects with backoff, last will for availability |
 | `integration/mqtt/MqttSession` | Small MQTT 3.1.1 client (QoS 0, last will, TLS, keep-alive) on a socket; `MqttCodec` is the pure packet format |
 | `integration/Discovery`, `Commands` | Pure: the device discovery payload, and command topic + payload → `PanelAction` |
+| `sensing/CameraTap`, `Nv21` | JPEGs from the detector's camera frames, only while a viewer or snapshot wants one; YUV_420_888 → NV21, rotated upright |
+| `integration/PanelHttpServer` | `/stream.mjpeg` and `/snapshot.jpg` with basic auth, run by `SensorService` when the stream is on |
 | `integration/DeviceStats`, `SecretStore` | Battery, storage, memory, Wi-Fi, volume; the keystore-encrypted MQTT password |
 | `update/Updater` | Self-update from an update source: `version.properties` + APK, SHA-256, `PackageInstaller` (silent as device owner), relaunch note for `BootReceiver` |
 

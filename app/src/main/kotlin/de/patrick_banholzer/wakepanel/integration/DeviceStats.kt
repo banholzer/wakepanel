@@ -106,7 +106,7 @@ class DeviceStats(private val context: Context) {
         return rssi?.takeIf { it in -126..0 }
     }
 
-    private fun ipAddress(): String? =
+    fun ipAddress(): String? =
         connectivity.getLinkProperties(connectivity.activeNetwork)?.linkAddresses
             ?.map { it.address }
             ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }

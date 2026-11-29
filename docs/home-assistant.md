@@ -6,8 +6,9 @@ battery and the display, and can switch the display, reload the dashboard and
 change a few settings. Nothing needs to be installed in Home Assistant besides
 the MQTT integration (with the Mosquitto broker add-on, for example).
 
-Planned next: a camera stream (MJPEG from the tablet) and a voice satellite
-for Assist (Wyoming), see the end of this page.
+Camera pictures (off by default): an MJPEG stream and snapshots from the
+panel for Home Assistant's MJPEG camera, and a picture over MQTT on motion.
+Planned next: a voice satellite for Assist (Wyoming), see the end of this page.
 
 ## Setup
 
@@ -50,12 +51,33 @@ Not offered on purpose: temperature (the tablets have no room temperature
 sensor; the battery's temperature says little about the room) and CPU load
 (Android has not let apps read it since Android 8).
 
+## Camera pictures
+
+Both are off until switched on in the panel's settings (Home Assistant →
+Camera pictures). While the camera delivers pictures, it runs at 1280×720
+instead of 320×240; detection runs on the same frames. Android's camera
+indicator shows that the camera is in use (it always does while the panel
+watches for presence), and the panel's event log notes each stream viewer.
+
+**Stream:** `http://<tablet>:8081/stream.mjpeg` (about 5 pictures a second
+while someone watches) and `http://<tablet>:8081/snapshot.jpg`, with basic
+auth: user `wakepanel` and the password shown in the settings (made up by the
+panel; "New password" replaces it). In Home Assistant: Settings → Devices &
+services → Add integration → **MJPEG IP Camera**, with both URLs, the user
+and the password. The stream is plain HTTP for the local network; do not
+forward the port to the internet.
+
+**Picture on motion:** with MQTT on, a camera entity "Camera" gets a picture
+when the panel connects and then on motion, at most every 10 seconds. Handy
+for notifications ("someone is in the hallway", with the picture).
+
 ## Topics
 
 All below `wakepanel/<device id>/` (the id is shown in the panel's settings):
 
 - `availability`: `online` / `offline` (retained)
 - `<entity>`: state, e.g. `battery` → `87`, `display` → `ON`
+- `camera`: JPEG bytes (only with "Picture to Home Assistant on motion")
 - `<entity>/set`: commands, e.g. `display/set` ← `OFF`, `brightness/set` ← `60`,
   `reload/set` ← `PRESS`, `url/set` ← `http://homeassistant.local:8123/lovelace/1`
 - Discovery: `homeassistant/device/<device id>/config` (retained). When Home
@@ -112,9 +134,6 @@ Entity ids depend on the device name; look them up on the device page.
 
 ## Coming next
 
-- **Camera stream**: MJPEG and snapshot served by the panel (off by default,
-  with a password), for Home Assistant's MJPEG camera; a snapshot on motion
-  over MQTT.
 - **Voice**: the panel as an Assist satellite (Wyoming protocol, found by
   Home Assistant on the network), first tap to talk and announcements, then
   an on-device wake word.

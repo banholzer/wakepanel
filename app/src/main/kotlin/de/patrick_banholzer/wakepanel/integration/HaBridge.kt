@@ -19,6 +19,7 @@ import de.patrick_banholzer.wakepanel.motion.DetectionEvent
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.power.PanelCommand
+import de.patrick_banholzer.wakepanel.sensing.CameraTap
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +70,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
         val user: String,
         val deviceId: String,
         val deviceName: String,
+        val snapshots: Boolean,
     )
 
     fun start() {
@@ -100,7 +102,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
     private fun connectionOf(s: PanelSettings): Connection? {
         if (!s.mqttEnabled || s.mqttHost.isBlank()) return null
         val name = s.haDeviceName.ifBlank { "WakePanel ${Build.MODEL}" }
-        return Connection(s.mqttHost.trim(), s.mqttPort, s.mqttTls, s.mqttUser.trim(), s.haDeviceId, name)
+        return Connection(s.mqttHost.trim(), s.mqttPort, s.mqttTls, s.mqttUser.trim(), s.haDeviceId, name, s.motionSnapshot)
     }
 
     private suspend fun stayConnected(c: Connection, password: String?) {
@@ -152,10 +154,12 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
         session.subscribe(listOf(topics.commands, PanelTopics.HA_STATUS))
         resendAll.set(true)
         val publisher = launch { publish(session, topics, c) }
+        val pictures = if (c.snapshots) launch { pictures(session, topics) } else null
         try {
             session.run { message -> onMessage(message, topics) }
         } finally {
             publisher.cancel()
+            pictures?.cancel()
         }
     }
 
@@ -193,6 +197,21 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
                 session.publish(MqttMessage(topics.state(Keys.ROOM_LIGHT), Json.write(mapOf("event_type" to type)).toByteArray()))
             }
             withTimeoutOrNull(TICK_MS) { kick.receive() }
+        }
+    }
+
+    /** A picture right away (so the entity has one), then on motion, at most every [PICTURE_EVERY_MS]. */
+    private suspend fun pictures(session: MqttSession, topics: PanelTopics) {
+        delay(DISCOVERY_SETTLE_MS * 2)
+        var lastMs = 0L
+        suspend fun send() {
+            val jpeg = CameraTap.snapshot() ?: return
+            session.publish(MqttMessage(topics.state(Keys.CAMERA), jpeg.bytes))
+            lastMs = SystemClock.elapsedRealtime()
+        }
+        send()
+        app.hub.events.collect { e ->
+            if (e.detection == DetectionEvent.MOTION && SystemClock.elapsedRealtime() - lastMs >= PICTURE_EVERY_MS) send()
         }
     }
 
@@ -255,6 +274,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             model = Build.MODEL,
             swVersion = BuildConfig.VERSION_NAME,
             hasLightSensor = hasLightSensor,
+            hasCamera = c.snapshots,
         ),
     ) { key -> NAMES[key]?.let(app::getString) ?: key }
 
@@ -266,6 +286,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
         private const val BATTERY_EVERY_MS = 10_000L
         private const val SYSTEM_EVERY_MS = 60_000L
         private const val DISCOVERY_SETTLE_MS = 500L
+        private const val PICTURE_EVERY_MS = 10_000L
 
         private val NAMES = mapOf(
             Keys.OCCUPANCY to R.string.ha_occupancy,
@@ -289,6 +310,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             Keys.IDLE_TIMEOUT to R.string.ha_idle_timeout,
             Keys.CAMERA_WAKE to R.string.ha_camera_wake,
             Keys.VOLUME to R.string.ha_volume,
+            Keys.CAMERA to R.string.ha_camera,
         )
 
         /** Letters and digits only: it is a topic level and part of entity ids. */

@@ -37,8 +37,9 @@ import java.util.concurrent.Executors
 /**
  * Low-rate luma frames from a real camera through CameraX.
  *
- * Only an ImageAnalysis use case is bound (no preview), at the smallest
- * resolution near 320x240, with the lowest auto-exposure frame-rate range the
+ * Only an ImageAnalysis use case is bound (no preview), at [resolution]
+ * (320x240 for detection alone, larger when [CameraTap] serves pictures),
+ * with the lowest auto-exposure frame-rate range the
  * camera offers. Frames above the analysis rate are dropped before any copy.
  * Exposure time and ISO are read from the capture results and matched to
  * frames by sensor timestamp.
@@ -47,6 +48,7 @@ class CameraFrameSource(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
     private val facing: CameraFacing,
+    private val resolution: Size = DETECTION_SIZE,
 ) : FrameSource {
 
     @Volatile
@@ -87,6 +89,7 @@ class CameraFrameSource(
     }
 
     override fun stop() {
+        CameraTap.cameraRunning = false
         provider?.unbindAll()
         provider = null
         executor?.shutdown()
@@ -115,7 +118,7 @@ class CameraFrameSource(
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setResolutionStrategy(
-                        ResolutionStrategy(Size(320, 240), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                        ResolutionStrategy(resolution, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                     )
                     .build(),
             )
@@ -142,6 +145,7 @@ class CameraFrameSource(
         analysis.setAnalyzer(exec) { image -> handle(image, throttler, onFrame) }
         p.unbindAll()
         p.bindToLifecycle(lifecycleOwner, selector, analysis)
+        CameraTap.cameraRunning = true
         val res = analysis.resolutionInfo?.resolution
         baseInfo = "camera $camId ${if (selector == CameraSelector.DEFAULT_FRONT_CAMERA) "front" else "back"} " +
             "${res?.width}x${res?.height} aeFps=$fpsRange analyse=${fps}fps"
@@ -152,6 +156,8 @@ class CameraFrameSource(
     private fun handle(image: ImageProxy, throttler: FrameThrottler, onFrame: (LumaFrame) -> Unit) {
         image.use {
             val ts = image.imageInfo.timestamp
+            // Pictures for the stream or a snapshot come from the same frames.
+            if (CameraTap.wants(ts)) runCatching { CameraTap.offer(image) }.onFailure { Log.w(TAG, "jpeg failed", it) }
             if (!throttler.accept(ts)) return
             val plane = image.planes[0]
             val src = plane.buffer
@@ -183,5 +189,7 @@ class CameraFrameSource(
 
     companion object {
         private const val TAG = "WakePanel/Camera"
+        val DETECTION_SIZE = Size(320, 240)
+        val PICTURE_SIZE = Size(1280, 720)
     }
 }

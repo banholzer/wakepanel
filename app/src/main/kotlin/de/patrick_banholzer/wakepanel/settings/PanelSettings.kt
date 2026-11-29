@@ -88,8 +88,16 @@ data class PanelSettings(
     val haDeviceName: String = "",
     /** Occupancy goes off this long after the last motion or touch. */
     val presenceClearSec: Int = 60,
+    /** MJPEG stream and snapshot over HTTP (basic auth, user [STREAM_USER]). */
+    val cameraStream: Boolean = false,
+    val streamPort: Int = 8081,
+    /** A camera picture to Home Assistant over MQTT on motion. */
+    val motionSnapshot: Boolean = false,
 ) {
-    val detectionWanted: Boolean get() = cameraWake || useLightSensor
+    /** The camera also runs when only pictures are wanted (detection then runs too). */
+    val cameraWanted: Boolean get() = cameraWake || cameraStream || motionSnapshot
+
+    val detectionWanted: Boolean get() = cameraWanted || useLightSensor
 
     fun motionConfig(): MotionConfig = MotionConfig(
         triggerFraction = MotionConfig.triggerFractionForSensitivity(sensitivity),
@@ -100,5 +108,6 @@ data class PanelSettings(
     companion object {
         val IDLE_PRESETS_SEC = listOf(15, 30, 60, 120, 300, 600, 1800, 0)
         val PRESENCE_PRESETS_SEC = listOf(30, 60, 120, 300, 600)
+        const val STREAM_USER = "wakepanel"
     }
 }

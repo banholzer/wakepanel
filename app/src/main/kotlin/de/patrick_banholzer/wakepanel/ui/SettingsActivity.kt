@@ -30,6 +30,8 @@ import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.integration.BridgeStatus
+import de.patrick_banholzer.wakepanel.integration.DeviceStats
+import de.patrick_banholzer.wakepanel.integration.SecretStore
 import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.ScreenPower
@@ -65,6 +67,7 @@ class SettingsActivity : ComponentActivity() {
                 val update by app.updater.state.collectAsState()
                 val ha by app.haStatus.collectAsState()
                 val mqttPassword by app.secrets.mqttPassword.collectAsState()
+                val streamPassword by app.secrets.streamPassword.collectAsState()
                 val s = settings ?: return@MaterialTheme
                 var unlocked by rememberSaveable { mutableStateOf(false) }
                 if (s.pin.isNotEmpty() && !unlocked) {
@@ -78,7 +81,7 @@ class SettingsActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = s,
                         diagnostics = diagnostics,
-                        status = status(update, ha, mqttPassword != null),
+                        status = status(update, ha, mqttPassword != null, streamPassword),
                         actions = actions(s),
                     )
                 }
@@ -95,7 +98,7 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { app.settingsRepository.update(transform) }
     }
 
-    private fun status(update: UpdateState, ha: BridgeStatus, mqttPasswordSet: Boolean): SettingsStatus {
+    private fun status(update: UpdateState, ha: BridgeStatus, mqttPasswordSet: Boolean, streamPassword: String?): SettingsStatus {
         val power = ScreenPower(this)
         val pm = getSystemService(PowerManager::class.java)
         return SettingsStatus(
@@ -115,6 +118,8 @@ class SettingsActivity : ComponentActivity() {
             installer = app.updater.installerOfRecord,
             ha = ha,
             mqttPasswordSet = mqttPasswordSet,
+            streamPassword = streamPassword,
+            ipAddress = DeviceStats(this).ipAddress(),
         )
     }
 
@@ -160,6 +165,7 @@ class SettingsActivity : ComponentActivity() {
         back = { finish() },
         checkUpdate = { app.updater.checkNow() },
         setMqttPassword = { app.secrets.setMqttPassword(it) },
+        newStreamPassword = { app.secrets.setStreamPassword(SecretStore.newPassword()) },
         exit = {
             startActivity(
                 Intent(this, KioskActivity::class.java)

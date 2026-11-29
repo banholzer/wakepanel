@@ -199,7 +199,7 @@ class KioskActivity : ComponentActivity() {
         if (isFinishing) return
         SensorService.start(this)
         val s = app.settingsRepository.current
-        if (s.cameraWake && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        if (s.cameraWanted && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             cameraPermission.launch(Manifest.permission.CAMERA)
         }
     }

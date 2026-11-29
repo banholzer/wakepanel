@@ -18,7 +18,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Secrets the panel needs at runtime (the MQTT password), encrypted with a key
+ * Secrets the panel needs at runtime (MQTT and stream passwords), encrypted with a key
  * in the Android keystore. The file sits in private storage, which is excluded
  * from backups; the key never leaves the device, so a copied file is useless.
  */
@@ -33,6 +33,19 @@ class SecretStore(context: Context) {
         write(MQTT_PASSWORD, value?.takeIf { it.isNotEmpty() })
         _mqttPassword.value = value?.takeIf { it.isNotEmpty() }
     }
+
+    private val _streamPassword = MutableStateFlow(read(STREAM_PASSWORD))
+
+    /** For the camera stream's basic auth; the panel generates it, the settings show it. */
+    val streamPassword: StateFlow<String?> = _streamPassword.asStateFlow()
+
+    fun setStreamPassword(value: String?) {
+        write(STREAM_PASSWORD, value?.takeIf { it.isNotEmpty() })
+        _streamPassword.value = value?.takeIf { it.isNotEmpty() }
+    }
+
+    /** The stream password, made up now if there is none. */
+    fun streamPasswordOrNew(): String = _streamPassword.value ?: newPassword().also { setStreamPassword(it) }
 
     private fun read(name: String): String? {
         val stored = prefs.getString(name, null) ?: return null
@@ -82,5 +95,13 @@ class SecretStore(context: Context) {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
         private const val MQTT_PASSWORD = "mqtt_password"
+        private const val STREAM_PASSWORD = "stream_password"
+        private const val ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+        /** 16 characters without look-alikes (l/1, O/0): typed from the screen into Home Assistant. */
+        fun newPassword(): String {
+            val r = java.security.SecureRandom()
+            return (1..16).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
+        }
     }
 }

@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
  *   --ei updateinterval <min>   --ez updateawake <bool>
  *   --ez mqtt <bool>            --es mqtthost <host>        --ei mqttport <port>
  *   --es mqttuser <name>        --es mqttpass <password>    (emulator brokers only)
+ *   --ez stream <bool>          --ei streamport <port>      --es streampass <password>
+ *   --ez snapshot <bool>        (picture to Home Assistant on motion)
  *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
@@ -65,6 +67,10 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("mqttport")) intent.getIntExtra("mqttport", 1883).let { v -> changes += { it.copy(mqttPort = v) } }
         intent.getStringExtra("mqttuser")?.let { v -> changes += { it.copy(mqttUser = v) } }
         intent.getStringExtra("mqttpass")?.let { app.secrets.setMqttPassword(it) }
+        if (intent.hasExtra("stream")) intent.getBooleanExtra("stream", false).let { v -> changes += { it.copy(cameraStream = v) } }
+        if (intent.hasExtra("streamport")) intent.getIntExtra("streamport", 8081).let { v -> changes += { it.copy(streamPort = v) } }
+        intent.getStringExtra("streampass")?.let { app.secrets.setStreamPassword(it) }
+        if (intent.hasExtra("snapshot")) intent.getBooleanExtra("snapshot", false).let { v -> changes += { it.copy(motionSnapshot = v) } }
         intent.getStringExtra("pin")?.let { v -> changes += { it.copy(pin = if (v.isEmpty()) "" else Pin.hash(v)) } }
 
         if (intent.getBooleanExtra("releaseowner", false)) {

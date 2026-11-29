@@ -86,6 +86,8 @@ data class SettingsStatus(
     val installer: String?,
     val ha: BridgeStatus,
     val mqttPasswordSet: Boolean,
+    val streamPassword: String?,
+    val ipAddress: String?,
 )
 
 class SettingsActions(
@@ -105,6 +107,7 @@ class SettingsActions(
     val checkUpdate: () -> Unit,
     /** Null clears it. */
     val setMqttPassword: (String?) -> Unit,
+    val newStreamPassword: () -> Unit,
 )
 
 @Composable
@@ -195,6 +198,7 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
 
             Section(stringResource(R.string.section_home_assistant))
             HomeAssistant(s, status, actions)
+            CameraPictures(s, status, actions)
 
             Section(stringResource(R.string.section_system))
             StatusRow(stringResource(R.string.status_camera), status.cameraGranted)
@@ -323,6 +327,29 @@ private fun TextSetting(
         )
         val canSave = text != current && (text.isNotBlank() || allowEmpty) && valid(text)
         Button(onClick = { onSave(text) }, enabled = canSave) { Text(stringResource(R.string.action_save)) }
+    }
+}
+
+@Composable
+private fun CameraPictures(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    Label(stringResource(R.string.camera_pictures))
+    Hint(stringResource(R.string.camera_pictures_hint))
+    SwitchRow(stringResource(R.string.camera_stream), stringResource(R.string.camera_stream_hint), s.cameraStream) { v ->
+        up { it.copy(cameraStream = v) }
+    }
+    if (s.cameraStream) {
+        TextSetting(s.streamPort.toString(), R.string.stream_port, "8081", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
+            up { it.copy(streamPort = v.toInt()) }
+        }
+        val host = status.ipAddress ?: "<tablet>"
+        Mono("http://$host:${s.streamPort}/stream.mjpeg")
+        Mono("http://$host:${s.streamPort}/snapshot.jpg")
+        Mono(stringResource(R.string.stream_login, PanelSettings.STREAM_USER, status.streamPassword ?: "…"))
+        OutlinedButton(onClick = actions.newStreamPassword) { Text(stringResource(R.string.action_new_password)) }
+    }
+    SwitchRow(stringResource(R.string.motion_snapshot), stringResource(R.string.motion_snapshot_hint), s.motionSnapshot) { v ->
+        up { it.copy(motionSnapshot = v) }
     }
 }
 

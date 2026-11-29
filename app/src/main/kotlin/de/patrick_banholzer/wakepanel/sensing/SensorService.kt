@@ -23,6 +23,7 @@ import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.integration.HaBridge
+import de.patrick_banholzer.wakepanel.integration.PanelHttpServer
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.settings.FrameSourceKind
@@ -47,7 +48,9 @@ import java.io.PrintWriter
 class SensorService : LifecycleService() {
     private val app get() = application as WakePanelApp
     private var pipeline: DetectionPipeline? = null
-    private var pipelineKey: Triple<FrameSourceKind, Any, Int>? = null
+    private var pipelineKey: List<Any>? = null
+    private var http: PanelHttpServer? = null
+    private var httpPort = 0
     private var light: AmbientLightMonitor? = null
     private var cpuLock: PowerManager.WakeLock? = null
 
@@ -83,15 +86,17 @@ class SensorService : LifecycleService() {
     override fun onDestroy() {
         pipeline?.stop()
         light?.stop()
+        http?.stop()
         cpuLock?.release()
         super.onDestroy()
     }
 
     private fun configure(s: PanelSettings) {
         // Camera pipeline: restart only when source, camera or rate changed.
-        val wantCamera = s.cameraWake && (s.frameSource == FrameSourceKind.SYNTHETIC || hasCameraPermission())
+        val wantCamera = s.cameraWanted && (s.frameSource == FrameSourceKind.SYNTHETIC || hasCameraPermission())
         val source = if (BuildConfig.DEBUG) s.frameSource else FrameSourceKind.CAMERA
-        val key = Triple(source, s.camera as Any, s.analysisFps)
+        val pictures = s.cameraStream || s.motionSnapshot
+        val key = listOf(source, s.camera, s.analysisFps, pictures)
         if (!wantCamera) {
             pipeline?.stop()
             pipeline = null
@@ -100,7 +105,10 @@ class SensorService : LifecycleService() {
             pipeline?.stop()
             val frameSource = when (source) {
                 FrameSourceKind.SYNTHETIC -> SyntheticFrameSource()
-                FrameSourceKind.CAMERA -> CameraFrameSource(this, this, s.camera)
+                FrameSourceKind.CAMERA -> CameraFrameSource(
+                    this, this, s.camera,
+                    if (pictures) CameraFrameSource.PICTURE_SIZE else CameraFrameSource.DETECTION_SIZE,
+                )
             }
             pipeline = DetectionPipeline(app.hub, frameSource).also {
                 it.start(s.analysisFps.coerceIn(1, 10).toDouble(), s.motionConfig())
@@ -109,6 +117,25 @@ class SensorService : LifecycleService() {
             app.hub.log(EventSource.SYSTEM, "detection started: $source")
         } else {
             pipeline?.updateConfig(s.motionConfig())
+        }
+
+        // Camera pictures over HTTP.
+        if (!s.cameraStream || s.streamPort != httpPort) {
+            http?.stop()
+            http = null
+            httpPort = 0
+        }
+        if (s.cameraStream && http == null) {
+            val password = app.secrets.streamPasswordOrNew()
+            http = try {
+                PanelHttpServer(s.streamPort, PanelSettings.STREAM_USER, { app.secrets.streamPassword.value ?: password }, lifecycleScope) {
+                    app.hub.log(EventSource.SYSTEM, it)
+                }.also { it.start() }
+            } catch (e: java.io.IOException) {
+                app.hub.log(EventSource.SYSTEM, "stream: port ${s.streamPort} unavailable (${e.message})")
+                null
+            }
+            httpPort = if (http != null) s.streamPort else 0
         }
 
         // Ambient light sensor.

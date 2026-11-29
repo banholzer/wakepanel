@@ -12,6 +12,8 @@ data class DeviceInfo(
     val model: String,
     val swVersion: String,
     val hasLightSensor: Boolean,
+    /** Pictures on motion are switched on (the camera entity). */
+    val hasCamera: Boolean = false,
 )
 
 /** Topics of one panel below `wakepanel/<id>`. */
@@ -62,6 +64,7 @@ object Keys {
     const val IDLE_TIMEOUT = "idle_timeout"
     const val CAMERA_WAKE = "camera_wake"
     const val VOLUME = "volume"
+    const val CAMERA = "camera"
 
     /** Event types of [ROOM_LIGHT]. */
     const val EVENT_LIGHT_ON = "light_on"
@@ -88,6 +91,7 @@ object Discovery {
         val diagnostic = "entity_category" to "diagnostic"
         val config = "entity_category" to "config"
         val components = listOfNotNull(
+            if (device.hasCamera) entity(Keys.CAMERA, "camera", "topic" to t.state(Keys.CAMERA)) else null,
             entity(Keys.OCCUPANCY, "binary_sensor", "device_class" to "occupancy", "state_topic" to t.state(Keys.OCCUPANCY)),
             entity(
                 Keys.ROOM_LIGHT, "event",

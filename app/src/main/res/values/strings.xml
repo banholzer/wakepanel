@@ -157,4 +157,14 @@
     <string name="ha_idle_timeout">Display timeout</string>
     <string name="ha_camera_wake">Wake on motion</string>
     <string name="ha_volume">Volume</string>
+    <string name="camera_pictures">Camera pictures</string>
+    <string name="camera_pictures_hint">Off by default. When on, camera pictures leave the panel: as a stream on the local network, or as a picture to Home Assistant. Android\'s camera indicator stays on meanwhile, and the event log shows who watches the stream.</string>
+    <string name="camera_stream">Camera stream (MJPEG)</string>
+    <string name="camera_stream_hint">For Home Assistant\'s \"MJPEG IP Camera\" integration, or a browser. Only with the user name and password below.</string>
+    <string name="stream_port">Port</string>
+    <string name="stream_login">User %1$s, password %2$s</string>
+    <string name="action_new_password">New password</string>
+    <string name="motion_snapshot">Picture to Home Assistant on motion</string>
+    <string name="motion_snapshot_hint">Over MQTT (camera entity), at most every 10 seconds.</string>
+    <string name="ha_camera">Camera</string>
 </resources>

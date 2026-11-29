@@ -132,6 +132,13 @@ volume, timeout and reload commands; everything again after `homeassistant/statu
 online`; `offline` from the last will within seconds of `kill -9` on the app,
 `online` again when the service restarted; `offline` when MQTT is switched off.
 
+Camera pictures, checked 2026-11-29 with `-camera-front emulated`
+(`--es source CAMERA --ez stream true --ez snapshot true --es streampass <pw>`,
+`adb forward tcp:8081 tcp:8081`): 401 without or with a wrong password (after
+0.5 s), snapshot 960×1280 upright with the same colours as the system camera
+app, about 4 pictures a second on the stream, viewer and "left" in the event
+log, a 28 kB JPEG on `wakepanel/<id>/camera`.
+
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew
 and the boxes did not).

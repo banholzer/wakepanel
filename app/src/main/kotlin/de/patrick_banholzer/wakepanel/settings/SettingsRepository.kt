@@ -75,6 +75,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val haDeviceId = stringPreferencesKey("ha_device_id")
         val haDeviceName = stringPreferencesKey("ha_device_name")
         val presenceClear = intPreferencesKey("presence_clear_sec")
+        val cameraStream = booleanPreferencesKey("camera_stream")
+        val streamPort = intPreferencesKey("stream_port")
+        val motionSnapshot = booleanPreferencesKey("motion_snapshot")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -113,6 +116,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             haDeviceId = p[Keys.haDeviceId] ?: d.haDeviceId,
             haDeviceName = p[Keys.haDeviceName] ?: d.haDeviceName,
             presenceClearSec = p[Keys.presenceClear] ?: d.presenceClearSec,
+            cameraStream = p[Keys.cameraStream] ?: d.cameraStream,
+            streamPort = p[Keys.streamPort] ?: d.streamPort,
+            motionSnapshot = p[Keys.motionSnapshot] ?: d.motionSnapshot,
         )
     }
 
@@ -150,6 +156,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.haDeviceId] = s.haDeviceId
         p[Keys.haDeviceName] = s.haDeviceName
         p[Keys.presenceClear] = s.presenceClearSec
+        p[Keys.cameraStream] = s.cameraStream
+        p[Keys.streamPort] = s.streamPort
+        p[Keys.motionSnapshot] = s.motionSnapshot
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
