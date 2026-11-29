@@ -49,6 +49,7 @@
 | `integration/Discovery`, `Commands` | Pure: the device discovery payload, and command topic + payload → `PanelAction` |
 | `sensing/CameraTap`, `Nv21` | JPEGs from the detector's camera frames, only while a viewer or snapshot wants one; YUV_420_888 → NV21, rotated upright |
 | `integration/PanelHttpServer` | `/stream.mjpeg` and `/snapshot.jpg` with basic auth, run by `SensorService` when the stream is on |
+| `voice/VoiceSatellite`, `Wyoming`, `PcmPlayer` | Assist satellite over Wyoming (TCP 10700, zeroconf): describe/info, ping, run-pipeline with 16 kHz mic chunks after a tap, answers and announcements played on their own worker, `played` back |
 | `integration/DeviceStats`, `SecretStore` | Battery, storage, memory, Wi-Fi, volume; the keystore-encrypted MQTT password |
 | `update/Updater` | Self-update from an update source: `version.properties` + APK, SHA-256, `PackageInstaller` (silent as device owner), relaunch note for `BootReceiver` |
 

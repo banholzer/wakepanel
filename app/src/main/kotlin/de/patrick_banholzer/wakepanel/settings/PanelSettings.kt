@@ -93,6 +93,11 @@ data class PanelSettings(
     val streamPort: Int = 8081,
     /** A camera picture to Home Assistant over MQTT on motion. */
     val motionSnapshot: Boolean = false,
+    /** Assist satellite over Wyoming (see voice/VoiceSatellite). */
+    val voiceEnabled: Boolean = false,
+    val voicePort: Int = 10700,
+    /** The microphone button on the panel. */
+    val voiceButton: Boolean = true,
 ) {
     /** The camera also runs when only pictures are wanted (detection then runs too). */
     val cameraWanted: Boolean get() = cameraWake || cameraStream || motionSnapshot

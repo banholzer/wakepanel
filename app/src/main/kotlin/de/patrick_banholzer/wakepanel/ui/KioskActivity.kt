@@ -17,7 +17,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.graphics.drawable.GradientDrawable
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -39,6 +41,9 @@ import de.patrick_banholzer.wakepanel.power.PanelCommand
 import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.update.UpdateState
+import de.patrick_banholzer.wakepanel.voice.Voice
+import de.patrick_banholzer.wakepanel.voice.VoicePhase
+import de.patrick_banholzer.wakepanel.voice.VoiceUi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -68,6 +73,18 @@ class KioskActivity : ComponentActivity() {
     private var updatePrompt: AlertDialog? = null
     /** The update version someone answered "Later" to; asked again for the next one. */
     private var updatePostponedFor = 0L
+
+    private lateinit var micButton: ImageView
+    private lateinit var voiceBubble: TextView
+    private val hideBubble = Runnable { voiceBubble.visibility = View.GONE }
+
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            // Restart so the service also runs as microphone-type foreground service.
+            SensorService.stop(this)
+            SensorService.start(this)
+        }
+    }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -117,6 +134,36 @@ class KioskActivity : ComponentActivity() {
         root.addView(message, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
         ))
+        voiceBubble = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setPadding(dp(24), dp(14), dp(24), dp(14))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(0xE0202020.toInt())
+            }
+            maxWidth = dp(720)
+            visibility = View.GONE
+        }
+        root.addView(voiceBubble, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+        ).apply { bottomMargin = dp(32) })
+        micButton = ImageView(this).apply {
+            setImageResource(R.drawable.ic_mic)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(MIC_IDLE)
+            }
+            contentDescription = getString(R.string.voice_talk)
+            visibility = View.GONE
+            setOnClickListener { Voice.satellite?.talk() }
+        }
+        root.addView(micButton, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(24)
+            bottomMargin = dp(24)
+        })
         overlay = View(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
@@ -144,6 +191,12 @@ class KioskActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(app.settingsRepository.settings.filterNotNull(), app.hub.displayState) { s, d -> s to d }
                     .collect { (s, d) -> render(s, d) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(Voice.ui, app.settingsRepository.settings.filterNotNull()) { v, s -> v to s }
+                    .collect { (v, s) -> renderVoice(v, s) }
             }
         }
         lifecycleScope.launch {
@@ -201,6 +254,8 @@ class KioskActivity : ComponentActivity() {
         val s = app.settingsRepository.current
         if (s.cameraWanted && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             cameraPermission.launch(Manifest.permission.CAMERA)
+        } else if (s.voiceEnabled && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -275,6 +330,38 @@ class KioskActivity : ComponentActivity() {
         }
         window.attributes = lp
     }
+
+    private fun renderVoice(v: VoiceUi, s: PanelSettings) {
+        val connected = v.phase != VoicePhase.OFFLINE && v.phase != VoicePhase.PAUSED
+        micButton.visibility = if (s.voiceEnabled && s.voiceButton && connected) View.VISIBLE else View.GONE
+        (micButton.background as GradientDrawable).setColor(if (v.phase == VoicePhase.LISTENING) MIC_LISTENING else MIC_IDLE)
+        val text = when {
+            v.error != null && v.phase == VoicePhase.READY -> voiceError(v.error)
+            v.phase == VoicePhase.LISTENING -> getString(R.string.voice_listening)
+            v.phase == VoicePhase.THINKING -> v.heard?.let { "„$it“" } ?: getString(R.string.voice_thinking)
+            v.phase == VoicePhase.SPEAKING -> v.answer ?: v.heard?.let { "„$it“" }
+            v.phase == VoicePhase.READY -> v.answer
+            else -> null
+        }
+        voiceBubble.removeCallbacks(hideBubble)
+        if (!s.voiceEnabled || text.isNullOrBlank()) {
+            voiceBubble.visibility = View.GONE
+            return
+        }
+        voiceBubble.text = text
+        voiceBubble.visibility = View.VISIBLE
+        // The answer stays a moment after it was spoken, then the dashboard is clear again.
+        if (v.phase == VoicePhase.READY) voiceBubble.postDelayed(hideBubble, BUBBLE_AFTER_MS)
+    }
+
+    private fun voiceError(code: String): String = when (code) {
+        "offline" -> getString(R.string.voice_offline)
+        "paused" -> getString(R.string.voice_paused)
+        "microphone" -> getString(R.string.voice_no_microphone)
+        else -> getString(R.string.voice_error, code)
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun renderUpdatePrompt(u: UpdateState, display: DisplayState) {
         val offer = u as? UpdateState.Available
@@ -359,5 +446,8 @@ class KioskActivity : ComponentActivity() {
         private const val CORNER_DP = 72f
         private const val HARD_RELOAD_WINDOW_MS = 10_000L
         private const val SPINNER_MAX_MS = 20_000L
+        private const val BUBBLE_AFTER_MS = 6_000L
+        private const val MIC_IDLE = 0xB0303030.toInt()
+        private const val MIC_LISTENING = 0xF0D0342C.toInt()
     }
 }

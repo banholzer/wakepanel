@@ -65,6 +65,8 @@ import de.patrick_banholzer.wakepanel.settings.Pin
 import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
 import de.patrick_banholzer.wakepanel.update.UpdatePolicy
 import de.patrick_banholzer.wakepanel.update.UpdateState
+import de.patrick_banholzer.wakepanel.voice.VoicePhase
+import de.patrick_banholzer.wakepanel.voice.VoiceUi
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -88,6 +90,8 @@ data class SettingsStatus(
     val mqttPasswordSet: Boolean,
     val streamPassword: String?,
     val ipAddress: String?,
+    val micGranted: Boolean,
+    val voice: VoiceUi,
 )
 
 class SettingsActions(
@@ -108,6 +112,7 @@ class SettingsActions(
     /** Null clears it. */
     val setMqttPassword: (String?) -> Unit,
     val newStreamPassword: () -> Unit,
+    val requestMic: () -> Unit,
 )
 
 @Composable
@@ -199,6 +204,7 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             Section(stringResource(R.string.section_home_assistant))
             HomeAssistant(s, status, actions)
             CameraPictures(s, status, actions)
+            VoiceAssistant(s, status, actions)
 
             Section(stringResource(R.string.section_system))
             StatusRow(stringResource(R.string.status_camera), status.cameraGranted)
@@ -328,6 +334,33 @@ private fun TextSetting(
         val canSave = text != current && (text.isNotBlank() || allowEmpty) && valid(text)
         Button(onClick = { onSave(text) }, enabled = canSave) { Text(stringResource(R.string.action_save)) }
     }
+}
+
+@Composable
+private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    Label(stringResource(R.string.voice_section))
+    Hint(stringResource(R.string.voice_hint))
+    SwitchRow(stringResource(R.string.voice_enabled), null, s.voiceEnabled) { v -> up { it.copy(voiceEnabled = v) } }
+    if (!s.voiceEnabled) return
+    if (!status.micGranted) Button(onClick = actions.requestMic) { Text(stringResource(R.string.action_grant_mic)) }
+    SwitchRow(stringResource(R.string.voice_button), stringResource(R.string.voice_button_hint), s.voiceButton) { v ->
+        up { it.copy(voiceButton = v) }
+    }
+    TextSetting(s.voicePort.toString(), R.string.voice_port, "10700", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
+        up { it.copy(voicePort = v.toInt()) }
+    }
+    Text(
+        stringResource(
+            when (status.voice.phase) {
+                VoicePhase.OFFLINE -> R.string.voice_status_offline
+                VoicePhase.PAUSED -> R.string.voice_status_paused
+                else -> R.string.voice_status_connected
+            },
+        ),
+        color = if (status.voice.phase == VoicePhase.OFFLINE) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF6FCF97),
+    )
+    Mono("${status.ipAddress ?: "<tablet>"}:${s.voicePort}")
 }
 
 @Composable

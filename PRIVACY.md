@@ -18,6 +18,11 @@ WakePanel uses the camera to notice when someone is in the room. In detail:
   switch them on (see above). There are
   no analytics, no crash reporting services, no ads, no accounts.
 - **Light sensor:** read for detecting lights switching on or off; not stored.
+- **Microphone (voice assistant, off by default):** records only after a tap
+  on the microphone button, until Home Assistant detects the end of the
+  sentence (at most 15 seconds), and sends that audio only to your Home
+  Assistant over the local network. Nothing is recorded otherwise and nothing
+  is stored on the panel.
 - **Settings** (dashboard URL, timeouts, a salted hash of the settings PIN,
   the MQTT and stream passwords encrypted with a key in the Android keystore) are stored
   locally in the app's private storage and are excluded from Android backups.

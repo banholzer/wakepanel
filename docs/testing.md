@@ -145,6 +145,15 @@ entities and plausible values; the motion picture was upright with natural
 colours; `light.turn_on` / `turn_off` on the display entity woke and darkened
 the panel, confirmed by its own state.
 
+Voice satellite, checked 2026-11-30 against the `wyoming` Python package
+(1.11.0, the version Home Assistant uses) playing Home Assistant's part
+(`adb forward tcp:10700 tcp:10700`, `pm grant … RECORD_AUDIO`, `--ez voice
+true`, then `--es voicecmd talk` for the button): describe → info with an
+installed satellite, ping → pong, a 1 s announcement → `played` after 1.0 s,
+tap → `run-pipeline` asr→tts and 64 ms chunks of 16 kHz mono, `voice-stopped`
+→ `audio-stop`, a 2 s answer → `played` after 2.1 s. The bubble shows the
+transcript.
+
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew
 and the boxes did not).

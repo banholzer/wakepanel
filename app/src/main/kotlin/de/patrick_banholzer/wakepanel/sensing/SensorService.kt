@@ -24,6 +24,7 @@ import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.integration.HaBridge
 import de.patrick_banholzer.wakepanel.integration.PanelHttpServer
+import de.patrick_banholzer.wakepanel.voice.VoiceSatellite
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.settings.FrameSourceKind
@@ -51,6 +52,8 @@ class SensorService : LifecycleService() {
     private var pipelineKey: List<Any>? = null
     private var http: PanelHttpServer? = null
     private var httpPort = 0
+    private var voice: VoiceSatellite? = null
+    private var voiceKey: List<Any>? = null
     private var light: AmbientLightMonitor? = null
     private var cpuLock: PowerManager.WakeLock? = null
 
@@ -87,6 +90,7 @@ class SensorService : LifecycleService() {
         pipeline?.stop()
         light?.stop()
         http?.stop()
+        voice?.stop()
         cpuLock?.release()
         super.onDestroy()
     }
@@ -138,6 +142,34 @@ class SensorService : LifecycleService() {
             httpPort = if (http != null) s.streamPort else 0
         }
 
+        // Assist satellite.
+        val wantedVoiceKey = if (s.voiceEnabled) listOf(s.voicePort, voiceName(s), s.haDeviceId) else null
+        if (wantedVoiceKey != voiceKey) {
+            voice?.stop()
+            voice = null
+            voiceKey = null
+            if (wantedVoiceKey != null) {
+                voice = try {
+                    VoiceSatellite(
+                        context = this,
+                        scope = lifecycleScope,
+                        port = s.voicePort,
+                        serviceName = s.haDeviceId.ifEmpty { "wakepanel-${Build.MODEL}" },
+                        satelliteName = voiceName(s),
+                        version = BuildConfig.VERSION_NAME,
+                        onActivity = app.hub::onUserActivity,
+                        log = { app.hub.log(EventSource.SYSTEM, it) },
+                    ).also { it.start() }
+                } catch (e: java.io.IOException) {
+                    app.hub.log(EventSource.SYSTEM, "voice: port ${s.voicePort} unavailable (${e.message})")
+                    null
+                }
+                voiceKey = if (voice != null) wantedVoiceKey else null
+                // The microphone needs its foreground service type while the screen is off.
+                goForeground()
+            }
+        }
+
         // Ambient light sensor.
         if (s.useLightSensor && light == null) {
             light = AmbientLightMonitor(
@@ -150,6 +182,11 @@ class SensorService : LifecycleService() {
             light = null
         }
     }
+
+    private fun voiceName(s: PanelSettings) = s.haDeviceName.ifBlank { "WakePanel ${Build.MODEL}" }
+
+    private fun hasMicPermission() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun hasCameraPermission() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -175,6 +212,16 @@ class SensorService : LifecycleService() {
             hasCameraPermission() -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             else -> 0
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicPermission() && app.settingsRepository.current.voiceEnabled) {
+            // Android allows the microphone type only while the panel is visible; started
+            // from the background (boot), the service runs without it until the next start.
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                return
+            } catch (e: RuntimeException) {
+                app.hub.log(EventSource.SYSTEM, "voice: no microphone in the background yet (${e.javaClass.simpleName})")
+            }
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }

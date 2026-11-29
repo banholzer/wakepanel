@@ -8,7 +8,8 @@ the MQTT integration (with the Mosquitto broker add-on, for example).
 
 Camera pictures (off by default): an MJPEG stream and snapshots from the
 panel for Home Assistant's MJPEG camera, and a picture over MQTT on motion.
-Planned next: a voice satellite for Assist (Wyoming), see the end of this page.
+A voice satellite for Assist (Wyoming): tap to talk, answers and
+announcements on the panel's speaker; an on-device wake word comes next.
 
 ## Setup
 
@@ -70,6 +71,32 @@ forward the port to the internet.
 **Picture on motion:** with MQTT on, a camera entity "Camera" gets a picture
 when the panel connects and then on motion, at most every 10 seconds. Handy
 for notifications ("someone is in the hallway", with the picture).
+
+## Voice assistant (Assist satellite)
+
+Off by default. Settings → Home Assistant → **Voice assistant**: switch it on
+and allow the microphone. The panel then offers itself on the network as an
+Assist satellite over the Wyoming protocol (port 10700, zeroconf
+`_wyoming._tcp`). In Home Assistant it appears under Settings → Devices &
+services as a discovered **Wyoming Protocol** device; add it (or add the
+integration by hand with the panel's IP address and port 10700). Then choose
+the Assist pipeline on the new device page.
+
+- **Talk:** tap the microphone button (bottom left). The panel listens until
+  Home Assistant detects the end of the sentence (at most 15 seconds), shows
+  what it understood and the answer, and plays the answer at the media volume
+  (the Volume entity).
+- **Announcements:** `assist_satellite.announce` with the panel's satellite
+  entity plays a message or media on the panel.
+- The microphone records only after a tap; nothing is streamed otherwise.
+  Android's microphone indicator shows while it records.
+- Not yet: a wake word (next step), and "ask and wait for an answer"
+  (`assist_satellite.start_conversation`), which Home Assistant does not offer
+  for Wyoming satellites yet.
+
+Sentences that work out of the box include lights ("Schalte Wohnzimmer
+aus"), weather ("Wie ist das Wetter?") for exposed entities, and anything
+with a sentence trigger in an automation.
 
 ## Topics
 
@@ -134,6 +161,5 @@ Entity ids depend on the device name; look them up on the device page.
 
 ## Coming next
 
-- **Voice**: the panel as an Assist satellite (Wyoming protocol, found by
-  Home Assistant on the network), first tap to talk and announcements, then
-  an on-device wake word.
+- **Wake word** on the panel (microWakeWord, on the device: "Okay Nabu",
+  "Hey Jarvis", ...), so the voice assistant works without a tap.

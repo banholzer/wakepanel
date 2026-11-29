@@ -78,6 +78,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val cameraStream = booleanPreferencesKey("camera_stream")
         val streamPort = intPreferencesKey("stream_port")
         val motionSnapshot = booleanPreferencesKey("motion_snapshot")
+        val voiceEnabled = booleanPreferencesKey("voice_enabled")
+        val voicePort = intPreferencesKey("voice_port")
+        val voiceButton = booleanPreferencesKey("voice_button")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -119,6 +122,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             cameraStream = p[Keys.cameraStream] ?: d.cameraStream,
             streamPort = p[Keys.streamPort] ?: d.streamPort,
             motionSnapshot = p[Keys.motionSnapshot] ?: d.motionSnapshot,
+            voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
+            voicePort = p[Keys.voicePort] ?: d.voicePort,
+            voiceButton = p[Keys.voiceButton] ?: d.voiceButton,
         )
     }
 
@@ -159,6 +165,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.cameraStream] = s.cameraStream
         p[Keys.streamPort] = s.streamPort
         p[Keys.motionSnapshot] = s.motionSnapshot
+        p[Keys.voiceEnabled] = s.voiceEnabled
+        p[Keys.voicePort] = s.voicePort
+        p[Keys.voiceButton] = s.voiceButton
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

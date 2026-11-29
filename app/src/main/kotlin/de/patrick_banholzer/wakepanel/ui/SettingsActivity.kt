@@ -39,6 +39,8 @@ import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.settings.Pin
 import de.patrick_banholzer.wakepanel.update.UpdateState
+import de.patrick_banholzer.wakepanel.voice.Voice
+import de.patrick_banholzer.wakepanel.voice.VoiceUi
 import kotlinx.coroutines.launch
 
 /** PIN-gated settings, permissions and the live calibration view. */
@@ -47,6 +49,14 @@ class SettingsActivity : ComponentActivity() {
     private var permissionTick by mutableIntStateOf(0)
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            SensorService.stop(this)
+            SensorService.start(this)
+        }
+        permissionTick++
+    }
+
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             SensorService.stop(this)
             SensorService.start(this)
@@ -68,6 +78,7 @@ class SettingsActivity : ComponentActivity() {
                 val ha by app.haStatus.collectAsState()
                 val mqttPassword by app.secrets.mqttPassword.collectAsState()
                 val streamPassword by app.secrets.streamPassword.collectAsState()
+                val voice by Voice.ui.collectAsState()
                 val s = settings ?: return@MaterialTheme
                 var unlocked by rememberSaveable { mutableStateOf(false) }
                 if (s.pin.isNotEmpty() && !unlocked) {
@@ -81,7 +92,7 @@ class SettingsActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = s,
                         diagnostics = diagnostics,
-                        status = status(update, ha, mqttPassword != null, streamPassword),
+                        status = status(update, ha, mqttPassword != null, streamPassword, voice),
                         actions = actions(s),
                     )
                 }
@@ -98,7 +109,7 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { app.settingsRepository.update(transform) }
     }
 
-    private fun status(update: UpdateState, ha: BridgeStatus, mqttPasswordSet: Boolean, streamPassword: String?): SettingsStatus {
+    private fun status(update: UpdateState, ha: BridgeStatus, mqttPasswordSet: Boolean, streamPassword: String?, voice: VoiceUi): SettingsStatus {
         val power = ScreenPower(this)
         val pm = getSystemService(PowerManager::class.java)
         return SettingsStatus(
@@ -120,6 +131,8 @@ class SettingsActivity : ComponentActivity() {
             mqttPasswordSet = mqttPasswordSet,
             streamPassword = streamPassword,
             ipAddress = DeviceStats(this).ipAddress(),
+            micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            voice = voice,
         )
     }
 
@@ -166,6 +179,7 @@ class SettingsActivity : ComponentActivity() {
         checkUpdate = { app.updater.checkNow() },
         setMqttPassword = { app.secrets.setMqttPassword(it) },
         newStreamPassword = { app.secrets.setStreamPassword(SecretStore.newPassword()) },
+        requestMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
         exit = {
             startActivity(
                 Intent(this, KioskActivity::class.java)

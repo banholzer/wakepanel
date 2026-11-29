@@ -42,7 +42,8 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
   presence, room light, illuminance, battery, display (on/off, brightness) and
   diagnostics, and can be controlled from automations (display, reload,
   dashboard URL, timeout, volume). Optional camera pictures: a password-protected
-  MJPEG stream and snapshot, and a picture on motion. See
+  MJPEG stream and snapshot, and a picture on motion. Optional voice
+  assistant: the panel as an Assist satellite (tap to talk, announcements). See
   [docs/home-assistant.md](docs/home-assistant.md).
 - Live calibration view: what the camera sees (as blocks), what changed, and
   every number the detector uses, plus an event log.

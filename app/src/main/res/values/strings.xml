@@ -167,4 +167,21 @@
     <string name="motion_snapshot">Picture to Home Assistant on motion</string>
     <string name="motion_snapshot_hint">Over MQTT (camera entity), at most every 10 seconds.</string>
     <string name="ha_camera">Camera</string>
+    <string name="voice_section">Voice assistant (Assist)</string>
+    <string name="voice_hint">The panel as an Assist satellite: tap the microphone button and speak; Home Assistant answers on the panel\'s speaker and can make announcements there. Home Assistant finds the panel by itself (Settings → Devices &amp; services → discovered: Wyoming Protocol). The microphone only records after a tap.</string>
+    <string name="voice_enabled">Voice assistant</string>
+    <string name="action_grant_mic">Allow microphone</string>
+    <string name="voice_button">Microphone button on the panel</string>
+    <string name="voice_button_hint">Bottom left. Without it, the panel only plays announcements.</string>
+    <string name="voice_port">Port</string>
+    <string name="voice_status_offline">Waiting for Home Assistant</string>
+    <string name="voice_status_paused">Muted in Home Assistant</string>
+    <string name="voice_status_connected">Connected to Home Assistant</string>
+    <string name="voice_talk">Talk to Home Assistant</string>
+    <string name="voice_listening">Listening …</string>
+    <string name="voice_thinking">One moment …</string>
+    <string name="voice_offline">Home Assistant is not connected</string>
+    <string name="voice_paused">Muted in Home Assistant</string>
+    <string name="voice_no_microphone">No access to the microphone</string>
+    <string name="voice_error">Did not work: %1$s</string>
 </resources>
