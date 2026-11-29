@@ -65,6 +65,10 @@ object Keys {
     const val CAMERA_WAKE = "camera_wake"
     const val VOLUME = "volume"
     const val CAMERA = "camera"
+    const val SCREEN_OFF = "screen_off"
+
+    /** States of [SCREEN_OFF]: really off (device admin), or only dark (overlay). */
+    val SCREEN_OFF_STATES = listOf("display_off", "dimmed")
 
     /** Event types of [ROOM_LIGHT]. */
     const val EVENT_LIGHT_ON = "light_on"
@@ -122,6 +126,10 @@ object Discovery {
             entity(
                 Keys.BATTERY_VOLTAGE, "sensor", "device_class" to "voltage", "unit_of_measurement" to "V",
                 "state_class" to "measurement", "suggested_display_precision" to 2, "state_topic" to t.state(Keys.BATTERY_VOLTAGE), diagnostic,
+            ),
+            entity(
+                Keys.SCREEN_OFF, "sensor", "device_class" to "enum", "options" to Keys.SCREEN_OFF_STATES,
+                "state_topic" to t.state(Keys.SCREEN_OFF), "icon" to "mdi:monitor-off", diagnostic,
             ),
             entity(Keys.POWER_SAVE, "binary_sensor", "state_topic" to t.state(Keys.POWER_SAVE), "icon" to "mdi:battery-heart-variant", diagnostic),
             entity(

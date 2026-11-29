@@ -23,10 +23,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -115,24 +121,99 @@ class SettingsActions(
     val requestMic: () -> Unit,
 )
 
-@Composable
-fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: SettingsStatus, actions: SettingsActions) {
-    val s = settings
-    val up = actions.update
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-                .widthIn(max = 900.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = actions.back) { Text(stringResource(R.string.action_back)) }
-            }
+/** The settings, grouped by what someone wants to do; each tab fits a landscape tablet. */
+enum class SettingsTab(val title: Int) {
+    DISPLAY(R.string.tab_display),
+    WAKE(R.string.tab_wake),
+    LIVE(R.string.tab_live),
+    HOME_ASSISTANT(R.string.tab_home_assistant),
+    VOICE(R.string.tab_voice),
+    KIOSK(R.string.tab_kiosk),
+    SYSTEM(R.string.tab_system),
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    settings: PanelSettings,
+    diagnostics: Diagnostics,
+    status: SettingsStatus,
+    actions: SettingsActions,
+    initialTab: SettingsTab = SettingsTab.DISPLAY,
+) {
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Row(
+                Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                ConfirmButton(stringResource(R.string.action_exit), stringResource(R.string.confirm_exit), actions.exit)
+                Button(onClick = actions.back) { Text(stringResource(R.string.action_back)) }
+            }
+            PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 16.dp) {
+                SettingsTab.entries.forEach { t ->
+                    Tab(
+                        selected = t == tab,
+                        onClick = { tab = t },
+                        text = { Text(stringResource(t.title)) },
+                        modifier = Modifier.testTag("tab:${t.name}"),
+                    )
+                }
+            }
+            // Laid out to fit without scrolling on a landscape tablet; scrolls where it cannot.
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (tab) {
+                    SettingsTab.DISPLAY -> DisplayTab(settings, diagnostics, status, actions)
+                    SettingsTab.WAKE -> WakeTab(settings, status, actions)
+                    SettingsTab.LIVE -> LiveTab(settings, diagnostics, status, actions)
+                    SettingsTab.HOME_ASSISTANT -> TwoColumns(
+                        { Section(stringResource(R.string.section_mqtt)); HomeAssistant(settings, status, actions) },
+                        { Section(stringResource(R.string.camera_pictures)); CameraPictures(settings, status, actions) },
+                    )
+                    SettingsTab.VOICE -> TwoColumns(
+                        { Section(stringResource(R.string.voice_section)); VoiceAssistant(settings, status, actions) },
+                        { Section(stringResource(R.string.voice_howto_title)); Hint(stringResource(R.string.voice_howto)) },
+                    )
+                    SettingsTab.KIOSK -> KioskTab(settings, status, actions)
+                    SettingsTab.SYSTEM -> SystemTab(settings, status, actions)
+                }
+            }
+        }
+    }
+}
+
+/** Two columns side by side where there is room (landscape tablet), else one below the other. */
+@Composable
+private fun TwoColumns(left: @Composable ColumnScope.() -> Unit, right: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints {
+        if (maxWidth >= 840.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), content = left)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), content = right)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                left()
+                right()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisplayTab(s: PanelSettings, d: Diagnostics, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    TwoColumns(
+        {
             Section(stringResource(R.string.section_dashboard))
             UrlField(s.startUrl, R.string.start_url, "http://homeassistant.local:8123/lovelace/0") { url -> up { it.copy(startUrl = url) } }
             SwitchRow(stringResource(R.string.insecure_tls), stringResource(R.string.insecure_tls_hint), s.allowInsecureTlsForStartHost) { v ->
@@ -141,48 +222,75 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             SwitchRow(stringResource(R.string.pull_to_refresh), stringResource(R.string.pull_to_refresh_hint), s.pullToRefresh) { v ->
                 up { it.copy(pullToRefresh = v) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.reload) { Text(stringResource(R.string.action_reload)) }
-            }
-
+            OutlinedButton(onClick = actions.reload) { Text(stringResource(R.string.action_reload)) }
+        },
+        {
             Section(stringResource(R.string.section_display))
             Label(stringResource(R.string.idle_timeout))
             Chips(PanelSettings.IDLE_PRESETS_SEC, s.idleTimeoutSec, ::formatIdle) { v -> up { it.copy(idleTimeoutSec = v) } }
             Label(stringResource(R.string.screen_off_method))
             Chips(ScreenOffMethod.entries, s.screenOffMethod, { screenOffLabel(it) }) { v -> up { it.copy(screenOffMethod = v) } }
-            Hint(stringResource(R.string.screen_off_effective, screenOffLabelRaw(diagnostics.effectiveScreenOff)))
+            Hint(stringResource(R.string.screen_off_effective, screenOffLabelRaw(d.effectiveScreenOff)))
+            if (!status.deviceOwner) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusRow(stringResource(R.string.status_admin), status.adminActive, Modifier.weight(1f))
+                    if (!status.adminActive) Button(onClick = actions.requestAdmin) { Text(stringResource(R.string.action_enable_admin)) }
+                    if (status.adminActive) OutlinedButton(onClick = actions.removeAdmin) { Text(stringResource(R.string.action_disable_admin)) }
+                }
+            }
             BrightnessRow(s.brightnessPercent) { v -> up { it.copy(brightnessPercent = v) } }
             OutlinedButton(onClick = actions.testSleep) { Text(stringResource(R.string.action_test_sleep)) }
+        },
+    )
+}
 
-            Section(stringResource(R.string.section_detection))
+@Composable
+private fun WakeTab(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    TwoColumns(
+        {
+            Section(stringResource(R.string.section_camera))
             SwitchRow(stringResource(R.string.camera_wake), stringResource(R.string.camera_wake_hint), s.cameraWake) { v ->
                 up { it.copy(cameraWake = v) }
             }
             if (!status.cameraGranted) {
                 Button(onClick = actions.requestCamera) { Text(stringResource(R.string.action_grant_camera)) }
             }
-            Label(stringResource(R.string.camera))
-            Chips(CameraFacing.entries, s.camera, { if (it == CameraFacing.FRONT) R.string.camera_front.str() else R.string.camera_back.str() }) { v ->
-                up { it.copy(camera = v) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.camera), Modifier.width(220.dp))
+                Chips(CameraFacing.entries, s.camera, { if (it == CameraFacing.FRONT) R.string.camera_front.str() else R.string.camera_back.str() }) { v ->
+                    up { it.copy(camera = v) }
+                }
             }
-            IntSlider(stringResource(R.string.analysis_fps), s.analysisFps, 1..5, { "$it fps" }) { v -> up { it.copy(analysisFps = v) } }
             IntSlider(stringResource(R.string.sensitivity), s.sensitivity, 0..100, { "$it %" }) { v -> up { it.copy(sensitivity = v) } }
             IntSlider(stringResource(R.string.required_frames), s.requiredFrames, 1..5, { "$it" }) { v -> up { it.copy(requiredFrames = v) } }
             IntSlider(stringResource(R.string.window), s.windowMs, 500..3000, { "%.1f s".format(it / 1000f) }, step = 250) { v ->
                 up { it.copy(windowMs = v) }
             }
+            IntSlider(stringResource(R.string.analysis_fps), s.analysisFps, 1..5, { "$it fps" }) { v -> up { it.copy(analysisFps = v) } }
+            Hint(stringResource(R.string.wake_tuning_hint))
+        },
+        {
+            Section(stringResource(R.string.section_light))
             SwitchRow(stringResource(R.string.light_sensor), stringResource(R.string.light_sensor_hint), s.useLightSensor) { v ->
                 up { it.copy(useLightSensor = v) }
             }
             SwitchRow(stringResource(R.string.light_on_wakes), null, s.lightOnWakes) { v -> up { it.copy(lightOnWakes = v) } }
             Label(stringResource(R.string.light_off_action))
             Chips(LightOffAction.entries, s.lightOffAction, { lightOffLabel(it) }) { v -> up { it.copy(lightOffAction = v) } }
+        },
+    )
+}
 
+@Composable
+private fun LiveTab(s: PanelSettings, d: Diagnostics, status: SettingsStatus, actions: SettingsActions) {
+    TwoColumns(
+        {
             Section(stringResource(R.string.section_calibration))
-            Calibration(diagnostics, s)
+            Calibration(d, s)
             if (status.debugBuild) {
                 Label(stringResource(R.string.frame_source))
-                Chips(FrameSourceKind.entries, s.frameSource, { it.name.lowercase() }) { v -> up { it.copy(frameSource = v) } }
+                Chips(FrameSourceKind.entries, s.frameSource, { it.name.lowercase() }) { v -> actions.update { it.copy(frameSource = v) } }
                 if (s.frameSource == FrameSourceKind.SYNTHETIC) {
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +300,19 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                     }
                 }
             }
+        },
+        {
+            Section(stringResource(R.string.event_log))
+            EventLog(d, lines = 24)
+        },
+    )
+}
 
+@Composable
+private fun KioskTab(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    TwoColumns(
+        {
             Section(stringResource(R.string.section_kiosk))
             SwitchRow(stringResource(R.string.kiosk_lock), stringResource(if (status.deviceOwner) R.string.kiosk_lock_owner else R.string.kiosk_lock_pinning), s.kioskLock) { v ->
                 up { it.copy(kioskLock = v) }
@@ -200,19 +320,9 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
             SwitchRow(stringResource(R.string.home_screen), stringResource(R.string.home_screen_hint), s.homeScreen) { v -> up { it.copy(homeScreen = v) } }
             SwitchRow(stringResource(R.string.start_on_boot), null, s.startOnBoot) { v -> up { it.copy(startOnBoot = v) } }
             PinRow(hasPin = s.pin.isNotEmpty(), onSet = actions.setPin)
-
-            Section(stringResource(R.string.section_home_assistant))
-            HomeAssistant(s, status, actions)
-            CameraPictures(s, status, actions)
-            VoiceAssistant(s, status, actions)
-
-            Section(stringResource(R.string.section_system))
-            StatusRow(stringResource(R.string.status_camera), status.cameraGranted)
-            StatusRow(stringResource(R.string.status_admin), status.adminActive)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!status.adminActive) Button(onClick = actions.requestAdmin) { Text(stringResource(R.string.action_enable_admin)) }
-                if (status.adminActive && !status.deviceOwner) OutlinedButton(onClick = actions.removeAdmin) { Text(stringResource(R.string.action_disable_admin)) }
-            }
+        },
+        {
+            Section(stringResource(R.string.section_owner))
             StatusRow(stringResource(R.string.status_owner), status.deviceOwner)
             if (status.deviceOwner) {
                 ConfirmButton(stringResource(R.string.action_release_owner), stringResource(R.string.confirm_release_owner), actions.releaseOwner)
@@ -220,58 +330,74 @@ fun SettingsScreen(settings: PanelSettings, diagnostics: Diagnostics, status: Se
                 Hint(stringResource(R.string.provision_hint))
                 Text(status.provisionCommand, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
-            if (!status.deviceOwner) {
-                StatusRow(stringResource(R.string.status_overlay), status.overlayAllowed)
-                Hint(stringResource(R.string.overlay_hint))
-                if (!status.overlayAllowed) OutlinedButton(onClick = actions.requestOverlay) { Text(stringResource(R.string.action_overlay)) }
-            }
-            StatusRow(stringResource(R.string.status_battery), status.batteryUnrestricted)
-            if (!status.batteryUnrestricted) OutlinedButton(onClick = actions.requestBattery) { Text(stringResource(R.string.action_battery)) }
-            Hint("WebView: ${status.webViewVersion} · WakePanel ${status.appVersion} (${status.versionCode})")
+        },
+    )
+}
 
-            if (status.selfUpdate) {
-                Section(stringResource(R.string.section_updates))
-                Hint(stringResource(R.string.update_hint))
-                UrlField(s.updateUrl, R.string.update_url, "http://192.168.1.10:8765/release/", allowEmpty = true) { url ->
-                    up { it.copy(updateUrl = url) }
-                }
-                SwitchRow(
-                    stringResource(R.string.auto_update),
-                    stringResource(R.string.auto_update_hint),
-                    s.autoUpdate,
-                ) { v -> up { it.copy(autoUpdate = v) } }
-                if (s.autoUpdate) {
-                    Label(stringResource(R.string.update_interval))
+@Composable
+private fun SystemTab(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
+    val up = actions.update
+    TwoColumns(
+        {
+            Section(stringResource(R.string.section_permissions))
+            PermissionRow(stringResource(R.string.status_camera), status.cameraGranted, R.string.action_grant_camera, actions.requestCamera)
+            PermissionRow(stringResource(R.string.status_mic), status.micGranted, R.string.action_grant_mic, actions.requestMic)
+            if (!status.deviceOwner) {
+                PermissionRow(stringResource(R.string.status_admin), status.adminActive, R.string.action_enable_admin, actions.requestAdmin)
+                PermissionRow(stringResource(R.string.status_overlay), status.overlayAllowed, R.string.action_overlay, actions.requestOverlay)
+                Hint(stringResource(R.string.overlay_hint))
+            }
+            PermissionRow(stringResource(R.string.status_battery), status.batteryUnrestricted, R.string.action_battery, actions.requestBattery)
+            if (status.selfUpdate && !status.deviceOwner) {
+                PermissionRow(stringResource(R.string.status_install), status.installAllowed, R.string.action_install, actions.requestInstall)
+                Hint(stringResource(R.string.install_hint))
+            }
+            Spacer(Modifier.height(4.dp))
+            Hint("WakePanel ${status.appVersion} (${status.versionCode}) · WebView ${status.webViewVersion}")
+        },
+        {
+            if (!status.selfUpdate) return@TwoColumns
+            Section(stringResource(R.string.section_updates))
+            Hint(stringResource(R.string.update_hint))
+            UrlField(s.updateUrl, R.string.update_url, "http://192.168.1.10:8765/release/", allowEmpty = true) { url ->
+                up { it.copy(updateUrl = url) }
+            }
+            SwitchRow(stringResource(R.string.auto_update), stringResource(R.string.auto_update_hint), s.autoUpdate) { v ->
+                up { it.copy(autoUpdate = v) }
+            }
+            if (s.autoUpdate) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.update_interval))
                     Chips(UpdatePolicy.INTERVALS_MIN, s.updateIntervalMin, { if (it < 60) "$it min" else "${it / 60} h" }) { v ->
                         up { it.copy(updateIntervalMin = v) }
                     }
-                    SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
-                        up { it.copy(updateWhileAwake = v) }
-                    }
-                    SwitchRow(
-                        stringResource(R.string.auto_install),
-                        stringResource(if (status.deviceOwner) R.string.auto_install_owner else R.string.auto_install_no_owner),
-                        s.autoInstall,
-                    ) { v -> up { it.copy(autoInstall = v) } }
                 }
-                StatusRow(stringResource(R.string.status_install), status.installAllowed)
-                if (!status.deviceOwner) Hint(stringResource(R.string.install_hint))
-                if (!status.installAllowed && !status.deviceOwner) {
-                    OutlinedButton(onClick = actions.requestInstall) { Text(stringResource(R.string.action_install)) }
+                SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
+                    up { it.copy(updateWhileAwake = v) }
                 }
-                Hint(stringResource(R.string.update_installer, status.installer ?: "adb"))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = actions.checkUpdate, enabled = s.updateUrl.isNotBlank()) {
-                        Text(stringResource(R.string.action_check_update))
-                    }
-                    Text(updateStateLabel(status.update))
-                }
+                SwitchRow(
+                    stringResource(R.string.auto_install),
+                    stringResource(if (status.deviceOwner) R.string.auto_install_owner else R.string.auto_install_no_owner),
+                    s.autoInstall,
+                ) { v -> up { it.copy(autoInstall = v) } }
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = actions.checkUpdate, enabled = s.updateUrl.isNotBlank()) {
+                    Text(stringResource(R.string.action_check_update))
+                }
+                Text(updateStateLabel(status.update))
+            }
+            Hint(stringResource(R.string.update_installer, status.installer ?: "adb"))
+        },
+    )
+}
 
-            HorizontalDivider()
-            ConfirmButton(stringResource(R.string.action_exit), stringResource(R.string.confirm_exit), actions.exit)
-            Spacer(Modifier.height(48.dp))
-        }
+/** A permission's state, with the button that fixes it while it is missing. */
+@Composable
+private fun PermissionRow(label: String, ok: Boolean, action: Int, onFix: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusRow(label, ok, Modifier.weight(1f))
+        if (!ok) OutlinedButton(onClick = onFix) { Text(stringResource(action)) }
     }
 }
 
@@ -284,13 +410,23 @@ private fun HomeAssistant(s: PanelSettings, status: SettingsStatus, actions: Set
     Hint(stringResource(R.string.mqtt_hint))
     SwitchRow(stringResource(R.string.mqtt_enabled), null, s.mqttEnabled) { v -> up { it.copy(mqttEnabled = v) } }
     if (!s.mqttEnabled) return
-    TextSetting(s.mqttHost, R.string.mqtt_host, "homeassistant.local", KeyboardType.Uri) { v -> up { it.copy(mqttHost = v.trim()) } }
-    TextSetting(s.mqttPort.toString(), R.string.mqtt_port, "1883", KeyboardType.Number, valid = { it.toIntOrNull() in 1..65535 }) { v ->
-        up { it.copy(mqttPort = v.toInt()) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(3f)) {
+            TextSetting(s.mqttHost, R.string.mqtt_host, "homeassistant.local", KeyboardType.Uri) { v -> up { it.copy(mqttHost = v.trim()) } }
+        }
+        Box(Modifier.weight(2f)) {
+            TextSetting(s.mqttPort.toString(), R.string.mqtt_port, "1883", KeyboardType.Number, valid = { it.toIntOrNull() in 1..65535 }) { v ->
+                up { it.copy(mqttPort = v.toInt()) }
+            }
+        }
     }
     SwitchRow(stringResource(R.string.mqtt_tls), stringResource(R.string.mqtt_tls_hint), s.mqttTls) { v -> up { it.copy(mqttTls = v) } }
-    TextSetting(s.mqttUser, R.string.mqtt_user, "", KeyboardType.Text, allowEmpty = true) { v -> up { it.copy(mqttUser = v.trim()) } }
-    PasswordSetting(status.mqttPasswordSet, actions.setMqttPassword)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) {
+            TextSetting(s.mqttUser, R.string.mqtt_user, "", KeyboardType.Text, allowEmpty = true) { v -> up { it.copy(mqttUser = v.trim()) } }
+        }
+        Box(Modifier.weight(1f)) { PasswordSetting(status.mqttPasswordSet, actions.setMqttPassword) }
+    }
     TextSetting(s.haDeviceName, R.string.ha_device_name, "WakePanel ${android.os.Build.MODEL}", KeyboardType.Text, allowEmpty = true) { v ->
         up { it.copy(haDeviceName = v.trim()) }
     }
@@ -339,7 +475,6 @@ private fun TextSetting(
 @Composable
 private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
     val up = actions.update
-    Label(stringResource(R.string.voice_section))
     Hint(stringResource(R.string.voice_hint))
     SwitchRow(stringResource(R.string.voice_enabled), null, s.voiceEnabled) { v -> up { it.copy(voiceEnabled = v) } }
     if (!s.voiceEnabled) return
@@ -366,7 +501,6 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
 @Composable
 private fun CameraPictures(s: PanelSettings, status: SettingsStatus, actions: SettingsActions) {
     val up = actions.update
-    Label(stringResource(R.string.camera_pictures))
     Hint(stringResource(R.string.camera_pictures_hint))
     SwitchRow(stringResource(R.string.camera_stream), stringResource(R.string.camera_stream_hint), s.cameraStream) { v ->
         up { it.copy(cameraStream = v) }
@@ -432,8 +566,7 @@ private fun formatIdle(sec: Int): String = when {
 
 @Composable
 private fun Section(title: String) {
-    Spacer(Modifier.height(8.dp))
-    Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -572,8 +705,8 @@ private fun ConfirmButton(label: String, question: String, onConfirm: () -> Unit
 }
 
 @Composable
-private fun StatusRow(label: String, ok: Boolean) {
-    Row {
+private fun StatusRow(label: String, ok: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier) {
         Text(label, Modifier.weight(1f))
         Text(
             stringResource(if (ok) R.string.status_yes else R.string.status_no),
@@ -617,10 +750,10 @@ fun PinScreen(onSubmit: (String) -> Boolean, onCancel: () -> Unit) {
 private fun Calibration(d: Diagnostics, s: PanelSettings) {
     val a = d.analysis
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(0.8f)) {
             if (a != null) BlockPreview(a) else Hint(stringResource(R.string.calibration_waiting))
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1.2f)) {
             val trigger = s.motionConfig().triggerFraction
             Mono("source   ${d.sourceInfo}")
             Mono("rate     ${"%.1f".format(d.measuredFps)} fps, ${d.framesAnalysed} frames")
@@ -634,9 +767,13 @@ private fun Calibration(d: Diagnostics, s: PanelSettings) {
             Mono("idle in  ${d.idleRemainingMs?.let { "${it / 1000} s" } ?: "-"}")
         }
     }
-    Label(stringResource(R.string.event_log))
+}
+
+/** The newest events first: detections, display changes, Home Assistant, voice. */
+@Composable
+private fun EventLog(d: Diagnostics, lines: Int) {
     val fmt = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
-    d.log.take(12).forEach { e -> Mono("${fmt.format(Date(e.wallTimeMs))}  ${e.source.name.lowercase().padEnd(12)} ${e.text}") }
+    d.log.take(lines).forEach { e -> Mono("${fmt.format(Date(e.wallTimeMs))}  ${e.source.name.lowercase().padEnd(12)} ${e.text}") }
 }
 
 @Composable

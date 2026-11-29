@@ -183,4 +183,24 @@
     <string name="voice_paused">In Home Assistant stummgeschaltet</string>
     <string name="voice_no_microphone">Kein Zugriff aufs Mikrofon</string>
     <string name="voice_error">Hat nicht geklappt: %1$s</string>
+    <string name="ha_screen_off">Ausschaltmethode</string>
+    <string name="admin_prompt_title">Das Display wird nur dunkel</string>
+    <string name="admin_prompt_message">Ohne Geräteadministrator kann WakePanel das Display nicht ausschalten; es deckt es schwarz bei minimaler Helligkeit ab, die Hintergrundbeleuchtung bleibt an. Geräteadministrator erlauben, damit das Display bei Leerlauf wirklich ausgeht?</string>
+    <string name="action_only_dim">Nur abdunkeln</string>
+    <string name="tab_display">Anzeige</string>
+    <string name="tab_wake">Aufwecken</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_home_assistant">Home Assistant</string>
+    <string name="tab_voice">Sprache</string>
+    <string name="tab_kiosk">Kiosk</string>
+    <string name="tab_system">System</string>
+    <string name="section_mqtt">Verbindung (MQTT)</string>
+    <string name="section_camera">Kamera</string>
+    <string name="section_light">Licht</string>
+    <string name="section_owner">Geräteinhaber</string>
+    <string name="section_permissions">Berechtigungen</string>
+    <string name="status_mic">Mikrofonzugriff</string>
+    <string name="wake_tuning_hint">Der Tab Live zeigt, was die Kamera sieht und wann sie das Panel wecken würde.</string>
+    <string name="voice_howto_title">So geht\'s</string>
+    <string name="voice_howto">1. Sprachassistent einschalten und das Mikrofon erlauben.\n2. In Home Assistant: Einstellungen → Geräte &amp; Dienste → gefunden \"Wyoming Protocol\" → hinzufügen; dann auf der Geräteseite die Assist-Pipeline wählen.\n3. Auf dem Panel den Mikrofon-Knopf antippen und sprechen, z. B. \"Schalte Wohnzimmer aus\", \"Wie ist das Wetter?\" oder einen Satz aus eigenen Automationen.\n\nHome Assistant kann auf dem Panel auch Ansagen machen (assist_satellite.announce).</string>
 </resources>

@@ -38,6 +38,10 @@ import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.PanelCommand
+import de.patrick_banholzer.wakepanel.power.ScreenPower
+import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
+import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
+import android.app.admin.DevicePolicyManager
 import de.patrick_banholzer.wakepanel.sensing.SensorService
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
 import de.patrick_banholzer.wakepanel.update.UpdateState
@@ -261,6 +265,7 @@ class KioskActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        maybeAskForDeviceAdmin()
         hideSystemBars()
         app.settingsRepository.settings.value?.let { app.kiosk.enterIfWanted(this, it) }
     }
@@ -373,6 +378,33 @@ class KioskActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * "Automatic" turns the display really off only with device admin; without it the
+     * panel just goes dark, which is easy to miss. Ask once per start, while awake.
+     */
+    private fun maybeAskForDeviceAdmin() {
+        val s = app.settingsRepository.settings.value ?: return
+        if (adminAsked || s.screenOffMethod != ScreenOffMethod.AUTO || ScreenPower(this).isAdminActive()) return
+        if (app.hub.displayState.value != DisplayState.AWAKE || updatePrompt != null) return
+        adminAsked = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.admin_prompt_title)
+            .setMessage(R.string.admin_prompt_message)
+            .setPositiveButton(R.string.action_enable_admin) { _, _ ->
+                startActivity(
+                    Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, AdminReceiver.component(this))
+                        .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_description)),
+                )
+            }
+            .setNeutralButton(R.string.action_only_dim) { _, _ ->
+                lifecycleScope.launch { app.settingsRepository.update { it.copy(screenOffMethod = ScreenOffMethod.DIM) } }
+            }
+            .setNegativeButton(R.string.action_later, null)
+            .show()
+        app.hub.onUserActivity()
+    }
+
     private fun showUpdatePrompt(offer: UpdateState.Available) {
         val updater = app.updater
         // Ask about permissions only where automatic installs are wanted but cannot work.
@@ -389,7 +421,10 @@ class KioskActivity : ComponentActivity() {
             .apply {
                 if (missingPermissions) {
                     setNeutralButton(R.string.action_open_settings) { _, _ ->
-                        startActivity(Intent(this@KioskActivity, SettingsActivity::class.java))
+                        startActivity(
+                            Intent(this@KioskActivity, SettingsActivity::class.java)
+                                .putExtra(SettingsActivity.EXTRA_TAB, SettingsTab.SYSTEM.name),
+                        )
                     }
                 }
             }
@@ -441,6 +476,8 @@ class KioskActivity : ComponentActivity() {
     val isDimmed: Boolean get() = overlay.isVisible
 
     companion object {
+        /** Asked about device admin in this process already. */
+        private var adminAsked = false
         const val ACTION_EXIT = "de.patrick_banholzer.wakepanel.EXIT"
         const val ACTION_RELOAD = "de.patrick_banholzer.wakepanel.RELOAD"
         private const val CORNER_DP = 72f

@@ -94,6 +94,9 @@ class SettingsActivity : ComponentActivity() {
                         diagnostics = diagnostics,
                         status = status(update, ha, mqttPassword != null, streamPassword, voice),
                         actions = actions(s),
+                        initialTab = intent.getStringExtra(EXTRA_TAB)
+                            ?.let { name -> SettingsTab.entries.firstOrNull { it.name == name } }
+                            ?: SettingsTab.DISPLAY,
                     )
                 }
             }
@@ -189,4 +192,9 @@ class SettingsActivity : ComponentActivity() {
             finish()
         },
     )
+
+    companion object {
+        /** A [SettingsTab] name to open on. */
+        const val EXTRA_TAB = "tab"
+    }
 }

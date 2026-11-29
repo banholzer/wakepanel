@@ -184,4 +184,24 @@
     <string name="voice_paused">Muted in Home Assistant</string>
     <string name="voice_no_microphone">No access to the microphone</string>
     <string name="voice_error">Did not work: %1$s</string>
+    <string name="ha_screen_off">Screen off method</string>
+    <string name="admin_prompt_title">The display only goes dark</string>
+    <string name="admin_prompt_message">Without device admin, WakePanel cannot switch the display off; it covers it with black at minimum brightness instead, and the backlight stays on. Allow device admin so the display really turns off when idle?</string>
+    <string name="action_only_dim">Only darken</string>
+    <string name="tab_display">Display</string>
+    <string name="tab_wake">Wake-up</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_home_assistant">Home Assistant</string>
+    <string name="tab_voice">Voice</string>
+    <string name="tab_kiosk">Kiosk</string>
+    <string name="tab_system">System</string>
+    <string name="section_mqtt">Connection (MQTT)</string>
+    <string name="section_camera">Camera</string>
+    <string name="section_light">Light</string>
+    <string name="section_owner">Device owner</string>
+    <string name="section_permissions">Permissions</string>
+    <string name="status_mic">Microphone access</string>
+    <string name="wake_tuning_hint">The Live tab shows what the camera sees and when it would wake the panel.</string>
+    <string name="voice_howto_title">How it works</string>
+    <string name="voice_howto">1. Switch on the voice assistant and allow the microphone.\n2. In Home Assistant: Settings → Devices &amp; services → discovered \"Wyoming Protocol\" → add; then choose the Assist pipeline on the device page.\n3. Tap the microphone button on the panel and speak, e.g. \"Turn off the living room\", \"What\'s the weather?\" or a sentence of your own automations.\n\nHome Assistant can also make announcements on the panel (assist_satellite.announce).</string>
 </resources>

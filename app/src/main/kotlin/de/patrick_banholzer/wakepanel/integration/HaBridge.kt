@@ -21,6 +21,7 @@ import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.power.PanelCommand
 import de.patrick_banholzer.wakepanel.sensing.CameraTap
 import de.patrick_banholzer.wakepanel.settings.PanelSettings
+import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -222,6 +223,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             put(Keys.OCCUPANCY, DeviceStats.onOff(presence.occupied(now)))
             if (hasLightSensor) d.lux?.let { put(Keys.ILLUMINANCE, HaValues.lux(it)) }
             put(Keys.DISPLAY, DeviceStats.onOff(app.hub.displayState.value == DisplayState.AWAKE))
+            put(Keys.SCREEN_OFF, if (d.effectiveScreenOff == ScreenOffMethod.DEVICE_ADMIN) "display_off" else "dimmed")
             (s.brightnessPercent.takeIf { it in 1..100 } ?: stats.systemBrightnessPercent())?.let { put(Keys.BRIGHTNESS, it.toString()) }
             put(Keys.URL, s.startUrl.take(255))
             put(Keys.IDLE_TIMEOUT, s.idleTimeoutSec.toString())
@@ -311,6 +313,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             Keys.CAMERA_WAKE to R.string.ha_camera_wake,
             Keys.VOLUME to R.string.ha_volume,
             Keys.CAMERA to R.string.ha_camera,
+            Keys.SCREEN_OFF to R.string.ha_screen_off,
         )
 
         /** Letters and digits only: it is a topic level and part of entity ids. */

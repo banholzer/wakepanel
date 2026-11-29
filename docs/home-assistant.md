@@ -43,6 +43,7 @@ keep the broker's access control on.
 | Dashboard URL | text (config) | http(s) URLs only, up to 255 characters |
 | Display timeout | number (s, config) | 0 = never |
 | Wake on motion | switch (config) | Camera wake on or off |
+| Screen off method | diagnostic sensor (`display_off` / `dimmed`) | `dimmed` means the panel only covers the display with black (no device admin); an automation can warn about it |
 | Power source, Battery health, Battery voltage, Power saving, Free storage, Free memory, Wi-Fi signal, IP address, Started, WebView | diagnostic sensors | System values refresh every minute, battery values every 10 s |
 
 The panel's availability follows its connection: when the app stops, or the
