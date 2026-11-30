@@ -138,11 +138,11 @@ class VoiceSatellite(
                 } catch (e: IOException) {
                     break
                 }
-                // Home Assistant reconnects after errors; the newest connection wins.
-                connection?.socket?.let { runCatching { it.close() } }
+                // Home Assistant also opens short connections that only ask for `describe`
+                // (discovery, info refresh): every connection is served, and only the one that
+                // sends run-satellite becomes the satellite's.
                 val c = Connection(client, client.getOutputStream())
-                connection = c
-                log("voice: Home Assistant connected from ${client.inetAddress.hostAddress}")
+                Log.d(TAG, "connection from ${client.inetAddress.hostAddress}")
                 launch { serve(c) }
             }
         }
@@ -206,7 +206,18 @@ class VoiceSatellite(
         when (e.type) {
             "describe" -> send(c, "info", WyomingCodec.info(satelliteName, version))
             "ping" -> send(c, "pong", mapOf("text" to e.data.optString("text", "").ifEmpty { null }))
+            "run-satellite" -> Unit // handled below
+            else -> if (connection !== c) return // pipeline and audio belong to the satellite connection
+        }
+        when (e.type) {
             "run-satellite" -> {
+                val previous = connection
+                if (previous !== c) {
+                    // Home Assistant reconnected: the newer satellite connection wins.
+                    connection = c
+                    previous?.let { stopMic(sendStop = false); runCatching { it.socket.close() } }
+                    log("voice: Home Assistant connected from ${c.socket.inetAddress.hostAddress}")
+                }
                 paused = false
                 Voice.update { if (it.phase == VoicePhase.OFFLINE || it.phase == VoicePhase.PAUSED) VoiceUi(VoicePhase.READY) else it }
             }
