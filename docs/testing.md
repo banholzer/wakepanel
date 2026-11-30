@@ -154,6 +154,12 @@ tap → `run-pipeline` asr→tts and 64 ms chunks of 16 kHz mono, `voice-stopped
 → `audio-stop`, a 2 s answer → `played` after 2.1 s. The bubble shows the
 transcript.
 
+On the tablet with the real Home Assistant, 2026-12-01: added as Wyoming
+integration (host and port), `assist_satellite.<name>` with the preferred
+pipeline; `assist_satellite.announce` played on the panel. A second connection
+that only sends `describe` (Home Assistant does this now and then, and
+`wyoming.client` from the build machine) leaves the satellite connection up.
+
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew
 and the boxes did not).
