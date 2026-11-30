@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
@@ -57,6 +56,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.integration.BridgeStatus
@@ -132,7 +141,6 @@ enum class SettingsTab(val title: Int) {
     SYSTEM(R.string.tab_system),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: PanelSettings,
@@ -142,6 +150,26 @@ fun SettingsScreen(
     initialTab: SettingsTab = SettingsTab.DISPLAY,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
+    // A wall tablet's system font is often set large to read the dashboard from afar; the
+    // settings are used up close and would no longer fit, so they grow at most to 130 %.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
+        SettingsContent(settings, diagnostics, status, actions, tab) { tab = it }
+    }
+}
+
+private const val MAX_FONT_SCALE = 1.3f
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsContent(
+    settings: PanelSettings,
+    diagnostics: Diagnostics,
+    status: SettingsStatus,
+    actions: SettingsActions,
+    tab: SettingsTab,
+    onTab: (SettingsTab) -> Unit,
+) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
@@ -157,7 +185,7 @@ fun SettingsScreen(
                 SettingsTab.entries.forEach { t ->
                     Tab(
                         selected = t == tab,
-                        onClick = { tab = t },
+                        onClick = { onTab(t) },
                         text = { Text(stringResource(t.title)) },
                         modifier = Modifier.testTag("tab:${t.name}"),
                     )
@@ -177,7 +205,13 @@ fun SettingsScreen(
                     SettingsTab.LIVE -> LiveTab(settings, diagnostics, status, actions)
                     SettingsTab.HOME_ASSISTANT -> TwoColumns(
                         { Section(stringResource(R.string.section_mqtt)); HomeAssistant(settings, status, actions) },
-                        { Section(stringResource(R.string.camera_pictures)); CameraPictures(settings, status, actions) },
+                        {
+                            if (settings.mqttEnabled) {
+                                Section(stringResource(R.string.section_ha_device)); HaDevice(settings, actions)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            Section(stringResource(R.string.camera_pictures)); CameraPictures(settings, status, actions)
+                        },
                     )
                     SettingsTab.VOICE -> TwoColumns(
                         { Section(stringResource(R.string.voice_section)); VoiceAssistant(settings, status, actions) },
@@ -395,8 +429,8 @@ private fun SystemTab(s: PanelSettings, status: SettingsStatus, actions: Setting
 /** A permission's state, with the button that fixes it while it is missing. */
 @Composable
 private fun PermissionRow(label: String, ok: Boolean, action: Int, onFix: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatusRow(label, ok, Modifier.weight(1f))
+    Column {
+        StatusRow(label, ok)
         if (!ok) OutlinedButton(onClick = onFix) { Text(stringResource(action)) }
     }
 }
@@ -410,30 +444,6 @@ private fun HomeAssistant(s: PanelSettings, status: SettingsStatus, actions: Set
     Hint(stringResource(R.string.mqtt_hint))
     SwitchRow(stringResource(R.string.mqtt_enabled), null, s.mqttEnabled) { v -> up { it.copy(mqttEnabled = v) } }
     if (!s.mqttEnabled) return
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(3f)) {
-            TextSetting(s.mqttHost, R.string.mqtt_host, "homeassistant.local", KeyboardType.Uri) { v -> up { it.copy(mqttHost = v.trim()) } }
-        }
-        Box(Modifier.weight(2f)) {
-            TextSetting(s.mqttPort.toString(), R.string.mqtt_port, "1883", KeyboardType.Number, valid = { it.toIntOrNull() in 1..65535 }) { v ->
-                up { it.copy(mqttPort = v.toInt()) }
-            }
-        }
-    }
-    SwitchRow(stringResource(R.string.mqtt_tls), stringResource(R.string.mqtt_tls_hint), s.mqttTls) { v -> up { it.copy(mqttTls = v) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) {
-            TextSetting(s.mqttUser, R.string.mqtt_user, "", KeyboardType.Text, allowEmpty = true) { v -> up { it.copy(mqttUser = v.trim()) } }
-        }
-        Box(Modifier.weight(1f)) { PasswordSetting(status.mqttPasswordSet, actions.setMqttPassword) }
-    }
-    TextSetting(s.haDeviceName, R.string.ha_device_name, "WakePanel ${android.os.Build.MODEL}", KeyboardType.Text, allowEmpty = true) { v ->
-        up { it.copy(haDeviceName = v.trim()) }
-    }
-    Label(stringResource(R.string.presence_clear))
-    Chips(PanelSettings.PRESENCE_PRESETS_SEC, s.presenceClearSec, { if (it < 60) "$it s" else "${it / 60} min" }) { v ->
-        up { it.copy(presenceClearSec = v) }
-    }
     Text(
         when (val h = status.ha) {
             BridgeStatus.Off -> stringResource(R.string.mqtt_status_off)
@@ -443,9 +453,42 @@ private fun HomeAssistant(s: PanelSettings, status: SettingsStatus, actions: Set
         },
         color = if (status.ha is BridgeStatus.Connected) Color(0xFF6FCF97) else MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextSetting(s.mqttHost, R.string.mqtt_host, "homeassistant.local", KeyboardType.Uri, modifier = Modifier.weight(3f)) { v ->
+            up { it.copy(mqttHost = v.trim()) }
+        }
+        TextSetting(
+            s.mqttPort.toString(), R.string.mqtt_port, "1883", KeyboardType.Number,
+            valid = { it.toIntOrNull() in 1..65535 }, modifier = Modifier.weight(1f),
+        ) { v -> up { it.copy(mqttPort = v.toInt()) } }
+    }
+    SwitchRow(stringResource(R.string.mqtt_tls), stringResource(R.string.mqtt_tls_hint), s.mqttTls) { v -> up { it.copy(mqttTls = v) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextSetting(s.mqttUser, R.string.mqtt_user, "", KeyboardType.Text, allowEmpty = true, modifier = Modifier.weight(1f)) { v ->
+            up { it.copy(mqttUser = v.trim()) }
+        }
+        PasswordSetting(status.mqttPasswordSet, Modifier.weight(1f), actions.setMqttPassword)
+    }
+}
+
+/** How the panel appears in Home Assistant (shown while MQTT is on). */
+@Composable
+private fun HaDevice(s: PanelSettings, actions: SettingsActions) {
+    val up = actions.update
+    TextSetting(s.haDeviceName, R.string.ha_device_name, "WakePanel ${android.os.Build.MODEL}", KeyboardType.Text, allowEmpty = true) { v ->
+        up { it.copy(haDeviceName = v.trim()) }
+    }
+    Label(stringResource(R.string.presence_clear))
+    Chips(PanelSettings.PRESENCE_PRESETS_SEC, s.presenceClearSec, { if (it < 60) "$it s" else "${it / 60} min" }) { v ->
+        up { it.copy(presenceClearSec = v) }
+    }
     if (s.haDeviceId.isNotEmpty()) Hint(stringResource(R.string.ha_device_id, s.haDeviceId))
 }
 
+/**
+ * A text setting that saves with the tick in the field (or the keyboard's Done key); the tick
+ * shows only while there is a valid change. No separate button, so it lines up at any font size.
+ */
 @Composable
 private fun TextSetting(
     current: String,
@@ -454,21 +497,44 @@ private fun TextSetting(
     keyboard: KeyboardType,
     allowEmpty: Boolean = false,
     valid: (String) -> Boolean = { true },
+    modifier: Modifier = Modifier,
+    tag: String = "text:$label",
+    transform: (String) -> String = { it },
     onSave: (String) -> Unit,
 ) {
     var text by remember(current) { mutableStateOf(current) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(label)) },
-            placeholder = { Text(placeholder) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            modifier = Modifier.weight(1f).testTag("text:$label"),
-        )
-        val canSave = text != current && (text.isNotBlank() || allowEmpty) && valid(text)
-        Button(onClick = { onSave(text) }, enabled = canSave) { Text(stringResource(R.string.action_save)) }
+    val canSave = text != current && (text.isNotBlank() || allowEmpty) && valid(text)
+    val focus = LocalFocusManager.current
+    val save = {
+        if (canSave) {
+            onSave(transform(text))
+            focus.clearFocus()
+        }
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { OneLine(stringResource(label)) },
+        placeholder = { OneLine(placeholder) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { save() }),
+        trailingIcon = if (canSave) {
+            { FieldIcon(R.drawable.ic_check, R.string.action_save, MaterialTheme.colorScheme.primary, save) }
+        } else {
+            null
+        },
+        modifier = modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+@Composable
+private fun OneLine(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun FieldIcon(icon: Int, description: Int, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("icon:$description")) {
+        Icon(painterResource(icon), contentDescription = stringResource(description), tint = tint)
     }
 }
 
@@ -520,24 +586,34 @@ private fun CameraPictures(s: PanelSettings, status: SettingsStatus, actions: Se
     }
 }
 
-/** The password is never shown again: it can be replaced or cleared. */
+/** The password is never shown again: it can be replaced (tick) or removed (cross). */
 @Composable
-private fun PasswordSetting(isSet: Boolean, onSet: (String?) -> Unit) {
+private fun PasswordSetting(isSet: Boolean, modifier: Modifier = Modifier, onSet: (String?) -> Unit) {
     var text by remember { mutableStateOf("") }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(R.string.mqtt_password)) },
-            placeholder = { Text(stringResource(if (isSet) R.string.mqtt_password_set else R.string.mqtt_password_none)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.weight(1f).testTag("mqtt-password"),
-        )
-        Button(onClick = { onSet(text); text = "" }, enabled = text.isNotEmpty()) { Text(stringResource(R.string.action_save)) }
-        if (isSet) OutlinedButton(onClick = { onSet(null) }) { Text(stringResource(R.string.action_remove)) }
+    val focus = LocalFocusManager.current
+    val save = {
+        if (text.isNotEmpty()) {
+            onSet(text)
+            text = ""
+            focus.clearFocus()
+        }
     }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { OneLine(stringResource(R.string.mqtt_password)) },
+        placeholder = { OneLine(stringResource(if (isSet) R.string.mqtt_password_set else R.string.mqtt_password_none)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { save() }),
+        trailingIcon = when {
+            text.isNotEmpty() -> { { FieldIcon(R.drawable.ic_check, R.string.action_save, MaterialTheme.colorScheme.primary, save) } }
+            isSet -> { { FieldIcon(R.drawable.ic_close, R.string.action_remove, MaterialTheme.colorScheme.onSurfaceVariant) { onSet(null) } } }
+            else -> null
+        },
+        modifier = modifier.fillMaxWidth().testTag("mqtt-password"),
+    )
 }
 
 @Composable
@@ -635,24 +711,11 @@ private fun updateStateLabel(u: UpdateState): String = when (u) {
 }
 
 @Composable
-private fun UrlField(current: String, label: Int, placeholder: String, allowEmpty: Boolean = false, onSave: (String) -> Unit) {
-    var text by remember(current) { mutableStateOf(current) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(label)) },
-            placeholder = { Text(placeholder) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.weight(1f).testTag("url:$label"),
-        )
-        val canSave = text != current && (text.isNotBlank() || allowEmpty)
-        Button(onClick = { onSave(if (text.isBlank()) "" else normaliseUrl(text)) }, enabled = canSave) {
-            Text(stringResource(R.string.action_save))
-        }
-    }
-}
+private fun UrlField(current: String, label: Int, placeholder: String, allowEmpty: Boolean = false, onSave: (String) -> Unit) =
+    TextSetting(
+        current, label, placeholder, KeyboardType.Uri, allowEmpty = allowEmpty, tag = "url:$label",
+        transform = { if (it.isBlank()) "" else normaliseUrl(it) }, onSave = onSave,
+    )
 
 /** Adds http:// when the scheme is missing, the common case for LAN addresses. */
 internal fun normaliseUrl(input: String): String {

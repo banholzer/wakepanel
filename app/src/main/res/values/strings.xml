@@ -120,13 +120,13 @@
     <string name="section_home_assistant">Home Assistant</string>
     <string name="mqtt_hint">Through an MQTT broker (such as the Mosquitto add-on), the panel appears in Home Assistant as a device: presence, room light, battery, display and more, and Home Assistant can switch the display, reload the dashboard and change settings. Anyone who may publish on the broker can control the panel.</string>
     <string name="mqtt_enabled">Connect to Home Assistant (MQTT)</string>
-    <string name="mqtt_host">Broker (host name or IP address)</string>
+    <string name="mqtt_host">Broker (host or IP)</string>
     <string name="mqtt_port">Port</string>
     <string name="mqtt_tls">Encrypted (TLS)</string>
     <string name="mqtt_tls_hint">Usually port 8883. Android must trust the broker\'s certificate.</string>
     <string name="mqtt_user">User name</string>
     <string name="mqtt_password">Password</string>
-    <string name="mqtt_password_set">Saved (enter to replace)</string>
+    <string name="mqtt_password_set">Saved</string>
     <string name="mqtt_password_none">None saved</string>
     <string name="action_remove">Remove</string>
     <string name="ha_device_name">Device name in Home Assistant</string>
@@ -196,6 +196,7 @@
     <string name="tab_kiosk">Kiosk</string>
     <string name="tab_system">System</string>
     <string name="section_mqtt">Connection (MQTT)</string>
+    <string name="section_ha_device">Device in Home Assistant</string>
     <string name="section_camera">Camera</string>
     <string name="section_light">Light</string>
     <string name="section_owner">Device owner</string>
