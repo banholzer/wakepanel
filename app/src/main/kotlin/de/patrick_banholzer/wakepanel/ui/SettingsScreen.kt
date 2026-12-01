@@ -551,6 +551,9 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
     SwitchRow(stringResource(R.string.wake_word), stringResource(R.string.wake_word_hint), s.wakeWord) { v ->
         up { it.copy(wakeWord = v) }
     }
+    SwitchRow(stringResource(R.string.radio_voice), stringResource(R.string.radio_voice_hint), s.radioVoice) { v ->
+        up { it.copy(radioVoice = v) }
+    }
     TextSetting(s.voicePort.toString(), R.string.voice_port, "10700", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
         up { it.copy(voicePort = v.toInt()) }
     }

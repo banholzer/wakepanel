@@ -204,6 +204,11 @@ class VoiceSatellite(
         updateMic()
     }
 
+    /** Answers and announcements with the radio voice, from the next one on. */
+    fun setRadioVoice(on: Boolean) {
+        player.radioVoice = on
+    }
+
     /** The panel's button: start listening, or stop early. */
     fun talk() {
         val c = connection

@@ -176,6 +176,8 @@
     <string name="voice_port">Port</string>
     <string name="wake_word">Wake word \"Hey Jarvis\"</string>
     <string name="wake_word_hint">The microphone stays open and the panel itself listens for the wake word; only what follows goes to Home Assistant. Android shows the microphone indicator meanwhile. Trained on English pronunciation.</string>
+    <string name="radio_voice">Radio voice</string>
+    <string name="radio_voice_hint">Answers and announcements sound tinny, as over a telephone or radio.</string>
     <string name="voice_status_wake">Listening for \"%1$s\"</string>
     <string name="voice_status_offline">Waiting for Home Assistant</string>
     <string name="voice_status_paused">Muted in Home Assistant</string>

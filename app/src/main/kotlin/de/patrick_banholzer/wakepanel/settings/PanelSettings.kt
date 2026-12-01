@@ -100,6 +100,8 @@ data class PanelSettings(
     val voiceButton: Boolean = true,
     /** Listen for "Hey Jarvis" on the panel (microphone always open). */
     val wakeWord: Boolean = false,
+    /** Answers and announcements sound tinny, as over a telephone (voice/RadioVoice). */
+    val radioVoice: Boolean = false,
 ) {
     /** The camera also runs when only pictures are wanted (detection then runs too). */
     val cameraWanted: Boolean get() = cameraWake || cameraStream || motionSnapshot

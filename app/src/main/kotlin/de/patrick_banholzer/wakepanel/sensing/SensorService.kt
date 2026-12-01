@@ -170,6 +170,7 @@ class SensorService : LifecycleService() {
             }
         }
         voice?.setWakeWord(s.wakeWord)
+        voice?.setRadioVoice(s.radioVoice)
 
         // Ambient light sensor.
         if (s.useLightSensor && light == null) {

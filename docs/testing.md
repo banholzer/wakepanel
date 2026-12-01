@@ -27,7 +27,8 @@ moving objects, and the tablet's own screen light.
 events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
 `WakeWordTest` (the audio frontend against the C original, value for value,
 on 2.5 s of test audio; the detection rule; the wake word in the Wyoming
-info).
+info), `RadioVoiceTest` (the radio voice keeps the telephone band, saturates
+instead of wrapping, gives the same output however the audio is chunked).
 
 The reference data in `app/src/test/resources/wake` and
 `app/src/androidTest/assets/wake` came from `pymicro-features` 2.0.2 and

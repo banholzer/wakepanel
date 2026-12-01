@@ -114,6 +114,20 @@ while the wake word listens.
   a second try.
 - It also works while the display is off; the conversation wakes the panel.
 
+### The panel's voice
+
+Home Assistant picks the voice: it is the text-to-speech voice of the
+pipeline chosen on the device page. To give only the panel another voice
+(say a male one), copy the pipeline under Settings → Voice assistants, set the
+voice there, and choose the copy on the panel's device page; everything else
+keeps the preferred pipeline.
+
+Settings → Voice → **Radio voice** (off by default) makes answers and
+announcements sound tinny, as over a telephone or radio: the panel keeps the
+telephone band (300–3400 Hz), adds a presence peak, a short metallic
+resonance and soft saturation before it plays them. It takes effect with the
+next answer.
+
 Sentences that work out of the box include lights ("Schalte Wohnzimmer
 aus"), weather ("Wie ist das Wetter?") for exposed entities, and anything
 with a sentence trigger in an automation.

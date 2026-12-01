@@ -32,12 +32,17 @@ class PcmPlayer(scope: CoroutineScope) {
     @Volatile
     private var aborted = false
 
+    /** The radio voice ([RadioVoice]) for what starts playing next. */
+    @Volatile
+    var radioVoice = false
+
     init {
         scope.launch(Dispatchers.IO) {
             var track: AudioTrack? = null
             var frames = 0L
             var rate = 22050
             var frameBytes = 2
+            var effect: RadioVoice? = null
             fun release() {
                 track?.let { runCatching { it.stop() }; it.release() }
                 track = null
@@ -51,11 +56,13 @@ class PcmPlayer(scope: CoroutineScope) {
                             rate = cmd.rate
                             frameBytes = cmd.width * cmd.channels
                             frames = 0
+                            effect = if (radioVoice && cmd.width == 2) RadioVoice(cmd.rate, cmd.channels) else null
                             track = newTrack(cmd.rate, cmd.width, cmd.channels).also { it.play() }
                         }
                         is Cmd.Data -> if (aborted) release() else track?.let {
-                            it.write(cmd.bytes, 0, cmd.bytes.size)
-                            frames += cmd.bytes.size / frameBytes
+                            val bytes = effect?.process(cmd.bytes) ?: cmd.bytes
+                            it.write(bytes, 0, bytes.size)
+                            frames += bytes.size / frameBytes
                         }
                         is Cmd.End -> {
                             track?.let { t ->
