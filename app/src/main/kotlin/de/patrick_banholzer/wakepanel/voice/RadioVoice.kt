@@ -11,8 +11,8 @@ import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * The "radio voice" for answers and announcements: telephone band (300–3400 Hz),
- * a tinny presence peak, a short metallic resonance and soft saturation.
+ * The "radio voice" for answers and announcements: a narrowed band (220–5000 Hz),
+ * a presence peak, a light metallic resonance and gentle saturation.
  * Works on interleaved 16-bit little-endian PCM at any rate, chunk by chunk
  * (a sample split across chunks is carried over).
  */
@@ -113,16 +113,16 @@ class RadioVoice(rate: Int, private val channels: Int) {
     }
 
     companion object {
-        const val BAND_LOW = 300.0
-        const val BAND_HIGH = 3400.0
-        private const val PRESENCE_HZ = 1800.0
-        private const val PRESENCE_Q = 1.2
-        private const val PRESENCE_DB = 6.0
+        const val BAND_LOW = 220.0
+        const val BAND_HIGH = 5000.0
+        private const val PRESENCE_HZ = 2000.0
+        private const val PRESENCE_Q = 1.0
+        private const val PRESENCE_DB = 4.0
         private const val COMB_MS = 3.0
-        private const val COMB_FEEDBACK = 0.35
-        private const val COMB_MIX = 0.35
-        private const val MAKEUP = 1.4
-        private const val DRIVE = 1.5
+        private const val COMB_FEEDBACK = 0.25
+        private const val COMB_MIX = 0.2
+        private const val MAKEUP = 1.9
+        private const val DRIVE = 1.0
         private const val OUTPUT = 0.9
     }
 }

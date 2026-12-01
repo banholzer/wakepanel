@@ -123,9 +123,9 @@ voice there, and choose the copy on the panel's device page; everything else
 keeps the preferred pipeline.
 
 Settings → Voice → **Radio voice** (off by default) makes answers and
-announcements sound tinny, as over a telephone or radio: the panel keeps the
-telephone band (300–3400 Hz), adds a presence peak, a short metallic
-resonance and soft saturation before it plays them. It takes effect with the
+announcements sound a little tinny, as over a radio: the panel narrows the band
+(220–5000 Hz), adds a presence peak, a light metallic resonance and gentle
+saturation before it plays them. It takes effect with the
 next answer.
 
 Sentences that work out of the box include lights ("Schalte Wohnzimmer

@@ -27,7 +27,7 @@ moving objects, and the tablet's own screen light.
 events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
 `WakeWordTest` (the audio frontend against the C original, value for value,
 on 2.5 s of test audio; the detection rule; the wake word in the Wyoming
-info), `RadioVoiceTest` (the radio voice keeps the telephone band, saturates
+info), `RadioVoiceTest` (the radio voice keeps the voice band, saturates
 instead of wrapping, gives the same output however the audio is chunked).
 
 The reference data in `app/src/test/resources/wake` and

@@ -36,15 +36,15 @@ class RadioVoiceTest {
     private fun through(rate: Int, input: ByteArray) = RadioVoice(rate, 1).process(input)
 
     @Test
-    fun keepsTheTelephoneBandAndCutsTheRest() {
+    fun keepsTheVoiceBandAndCutsTheRest() {
         val rate = 22050
         val mid = rms(through(rate, sine(rate, 1000.0, 0.25)))
         val low = rms(through(rate, sine(rate, 80.0, 0.25)))
-        val high = rms(through(rate, sine(rate, 8000.0, 0.25)))
+        val high = rms(through(rate, sine(rate, 10000.0, 0.25)))
         val input = rms(sine(rate, 1000.0, 0.25))
         assertTrue("1 kHz about as loud as before: $mid vs $input", mid in input * 0.6..input * 3.5)
         assertTrue("80 Hz cut: $low vs $mid", low < mid * 0.1)
-        assertTrue("8 kHz cut: $high vs $mid", high < mid * 0.1)
+        assertTrue("10 kHz cut: $high vs $mid", high < mid * 0.1)
     }
 
     @Test

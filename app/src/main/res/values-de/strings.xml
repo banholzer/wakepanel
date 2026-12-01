@@ -176,7 +176,7 @@
     <string name="wake_word">Wake Word \"Hey Jarvis\"</string>
     <string name="wake_word_hint">Das Mikrofon bleibt offen und das Panel selbst hört auf das Wake Word; erst was danach kommt, geht an Home Assistant. Android zeigt solange die Mikrofon-Anzeige. Auf englische Aussprache trainiert.</string>
     <string name="radio_voice">Funkstimme</string>
-    <string name="radio_voice_hint">Antworten und Ansagen klingen blechern, wie über Telefon oder Funk.</string>
+    <string name="radio_voice_hint">Antworten und Ansagen klingen leicht blechern, wie über Funk.</string>
     <string name="voice_status_wake">Hört auf \"%1$s\"</string>
     <string name="voice_status_offline">Wartet auf Home Assistant</string>
     <string name="voice_status_paused">In Home Assistant stummgeschaltet</string>
