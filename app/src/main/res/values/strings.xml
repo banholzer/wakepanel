@@ -168,12 +168,15 @@
     <string name="motion_snapshot_hint">Over MQTT (camera entity), at most every 10 seconds.</string>
     <string name="ha_camera">Camera</string>
     <string name="voice_section">Voice assistant (Assist)</string>
-    <string name="voice_hint">The panel as an Assist satellite: tap the microphone button and speak; Home Assistant answers on the panel\'s speaker and can make announcements there. Home Assistant finds the panel by itself (Settings → Devices &amp; services → discovered: Wyoming Protocol). The microphone only records after a tap.</string>
+    <string name="voice_hint">The panel as an Assist satellite: tap the microphone button and speak; Home Assistant answers on the panel\'s speaker and can make announcements there. Home Assistant finds the panel by itself (Settings → Devices &amp; services → discovered: Wyoming Protocol). Without the wake word, the microphone only records after a tap.</string>
     <string name="voice_enabled">Voice assistant</string>
     <string name="action_grant_mic">Allow microphone</string>
     <string name="voice_button">Microphone button on the panel</string>
     <string name="voice_button_hint">Bottom left. Without it, the panel only plays announcements.</string>
     <string name="voice_port">Port</string>
+    <string name="wake_word">Wake word \"Hey Jarvis\"</string>
+    <string name="wake_word_hint">The microphone stays open and the panel itself listens for the wake word; only what follows goes to Home Assistant. Android shows the microphone indicator meanwhile. Trained on English pronunciation.</string>
+    <string name="voice_status_wake">Listening for \"%1$s\"</string>
     <string name="voice_status_offline">Waiting for Home Assistant</string>
     <string name="voice_status_paused">Muted in Home Assistant</string>
     <string name="voice_status_connected">Connected to Home Assistant</string>
@@ -204,5 +207,5 @@
     <string name="status_mic">Microphone access</string>
     <string name="wake_tuning_hint">The Live tab shows what the camera sees and when it would wake the panel.</string>
     <string name="voice_howto_title">How it works</string>
-    <string name="voice_howto">1. Switch on the voice assistant and allow the microphone.\n2. In Home Assistant: Settings → Devices &amp; services → discovered \"Wyoming Protocol\" → add; then choose the Assist pipeline on the device page.\n3. Tap the microphone button on the panel and speak, e.g. \"Turn off the living room\", \"What\'s the weather?\" or a sentence of your own automations.\n\nHome Assistant can also make announcements on the panel (assist_satellite.announce).</string>
+    <string name="voice_howto">1. Switch on the voice assistant and allow the microphone.\n2. In Home Assistant: Settings → Devices &amp; services → discovered \"Wyoming Protocol\" → add; then choose the Assist pipeline on the device page.\n3. Say \"Hey Jarvis\" (with the wake word on) or tap the microphone button on the panel, then speak, e.g. \"Turn off the living room\", \"What\'s the weather?\" or a sentence of your own automations.\n\nHome Assistant can also make announcements on the panel (assist_satellite.announce).</string>
 </resources>

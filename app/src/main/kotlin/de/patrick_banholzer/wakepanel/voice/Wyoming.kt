@@ -4,6 +4,7 @@
 package de.patrick_banholzer.wakepanel.voice
 
 import de.patrick_banholzer.wakepanel.integration.Json
+import de.patrick_banholzer.wakepanel.voice.wake.WakeWordSpec
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -77,12 +78,36 @@ object WyomingCodec {
     }
 
     /** The answer to `describe`: a satellite without local wake word or VAD (tap to talk). */
-    fun info(name: String, version: String): Map<String, Any?> = linkedMapOf(
+    fun info(name: String, version: String, wakeWord: WakeWordSpec? = null): Map<String, Any?> = linkedMapOf(
         "asr" to emptyList<Any>(),
         "tts" to emptyList<Any>(),
         "handle" to emptyList<Any>(),
         "intent" to emptyList<Any>(),
-        "wake" to emptyList<Any>(),
+        // A wake word detected on the panel: Home Assistant resolves the detection's name to the phrase.
+        "wake" to if (wakeWord == null) {
+            emptyList<Any>()
+        } else {
+            listOf(
+                linkedMapOf(
+                    "name" to "microWakeWord",
+                    "attribution" to linkedMapOf("name" to "Kevin Ahrendt", "url" to "https://github.com/kahrendt/microWakeWord"),
+                    "installed" to true,
+                    "description" to "On-device wake word",
+                    "version" to version,
+                    "models" to listOf(
+                        linkedMapOf(
+                            "name" to wakeWord.id,
+                            "attribution" to linkedMapOf("name" to wakeWord.author, "url" to wakeWord.website),
+                            "installed" to true,
+                            "description" to wakeWord.phrase,
+                            "version" to version,
+                            "languages" to wakeWord.languages,
+                            "phrase" to wakeWord.phrase,
+                        ),
+                    ),
+                ),
+            )
+        },
         "mic" to emptyList<Any>(),
         "snd" to emptyList<Any>(),
         "satellite" to linkedMapOf(
@@ -93,8 +118,8 @@ object WyomingCodec {
             "version" to version,
             "area" to null,
             "has_vad" to false,
-            "active_wake_words" to emptyList<Any>(),
-            "max_active_wake_words" to 0,
+            "active_wake_words" to listOfNotNull(wakeWord?.id),
+            "max_active_wake_words" to if (wakeWord == null) 0 else 1,
             "supports_trigger" to false,
         ),
     )

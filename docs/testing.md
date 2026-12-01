@@ -24,7 +24,15 @@ moving objects, and the tablet's own screen light.
 ```
 
 `WakeControllerTest` (idle, touch, motion, light rules, external screen
-events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping).
+events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
+`WakeWordTest` (the audio frontend against the C original, value for value,
+on 2.5 s of test audio; the detection rule; the wake word in the Wyoming
+info).
+
+The reference data in `app/src/test/resources/wake` and
+`app/src/androidTest/assets/wake` came from `pymicro-features` 2.0.2 and
+`pymicro-wakeword` 2.5.0 (what Home Assistant uses); the speech clips are
+synthesised with Piper (`en_US-lessac-medium`, `de_DE-thorsten-medium`).
 
 ## 3. Emulator
 
@@ -62,6 +70,7 @@ afterwards, which fails for a device owner.
 | `…lightOffIsIgnoredAndLightOnWakes` / `…lightOffWakesWhenConfigured` | light rules |
 | `…displayOffDoesNotWakeItselfInDarkRoom` | feedback suppression |
 | `…realScreenOffWithDeviceAdminAndMotionWake` | `lockNow` really turns the screen off, detection keeps running, motion turns it on and the panel is in front |
+| `WakeWordDeviceTest` | the wake word model on LiteRT gives the reference's probabilities (within 1/256) for "Hey Jarvis" in an American voice (detected), in a German voice (0.93, not detected) and German sentences (0.00) |
 | `KioskTest.homeAndRecentsDoNotLeaveThePanel` | lock task holds |
 | `KioskTest.cornerGestureWithPinLeavesKiosk` | wrong PIN rejected, right PIN opens settings, exit ends lock task |
 

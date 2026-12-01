@@ -548,6 +548,9 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
     SwitchRow(stringResource(R.string.voice_button), stringResource(R.string.voice_button_hint), s.voiceButton) { v ->
         up { it.copy(voiceButton = v) }
     }
+    SwitchRow(stringResource(R.string.wake_word), stringResource(R.string.wake_word_hint), s.wakeWord) { v ->
+        up { it.copy(wakeWord = v) }
+    }
     TextSetting(s.voicePort.toString(), R.string.voice_port, "10700", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
         up { it.copy(voicePort = v.toInt()) }
     }
@@ -561,6 +564,7 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
         ),
         color = if (status.voice.phase == VoicePhase.OFFLINE) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF6FCF97),
     )
+    status.voice.wakeWord?.let { Text(stringResource(R.string.voice_status_wake, it), color = Color(0xFF6FCF97)) }
     Mono("${status.ipAddress ?: "<tablet>"}:${s.voicePort}")
 }
 

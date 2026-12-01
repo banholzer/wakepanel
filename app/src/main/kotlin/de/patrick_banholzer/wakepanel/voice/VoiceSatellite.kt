@@ -15,6 +15,9 @@ import android.net.nsd.NsdServiceInfo
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import de.patrick_banholzer.wakepanel.voice.wake.MicroFrontend
+import de.patrick_banholzer.wakepanel.voice.wake.WakeWordDetector
+import de.patrick_banholzer.wakepanel.voice.wake.WakeWordSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -52,6 +56,8 @@ data class VoiceUi(
     val heard: String? = null,
     val answer: String? = null,
     val error: String? = null,
+    /** The wake word the panel listens for right now, if any. */
+    val wakeWord: String? = null,
 )
 
 /** The running satellite, if voice is on; the panel's button talks to it. */
@@ -75,8 +81,10 @@ object Voice {
  * Assist pipeline on what the microphone hears after a tap. Answers and
  * announcements play on the panel's speaker.
  *
- * No wake word and no local voice detection yet: Home Assistant decides when
- * the speaker stopped (voice-stopped), with a time limit here as a backstop.
+ * With the wake word on, the microphone stays open and a microWakeWord model
+ * listens on the panel itself; only after the wake word does audio go to Home
+ * Assistant. Home Assistant decides when the speaker stopped (voice-stopped),
+ * with a time limit here as a backstop.
  */
 class VoiceSatellite(
     private val context: Context,
@@ -98,8 +106,26 @@ class VoiceSatellite(
     @Volatile
     private var paused = true
 
-    @Volatile
+    /** The recording loop: runs while streaming to Home Assistant or listening for the wake word. */
     private var micJob: Job? = null
+
+    /** Where microphone audio goes right now (a running pipeline), if anywhere. */
+    @Volatile
+    private var streamTo: Connection? = null
+
+    @Volatile
+    private var streamStarted = 0L
+
+    @Volatile
+    private var wakeEnabled = false
+
+    /** Set when the wake word model must forget what it heard (after a conversation). */
+    @Volatile
+    private var wakeResetPending = false
+    private var wakeFailed = false
+    private val wakeSpec: WakeWordSpec? by lazy { runCatching { WakeWordSpec.load(context) }.getOrNull() }
+    private var detector: WakeWordDetector? = null
+    private val frontend = MicroFrontend()
     private val player = PcmPlayer(scope)
     private var nsdListener: NsdManager.RegistrationListener? = null
 
@@ -151,6 +177,8 @@ class VoiceSatellite(
     }
 
     fun stop() {
+        val loop = micJob
+        wakeEnabled = false
         stopMic(sendStop = false)
         player.abort()
         runCatching { connection?.socket?.close() }
@@ -160,6 +188,20 @@ class VoiceSatellite(
         nsdListener = null
         if (Voice.satellite === this) Voice.satellite = null
         Voice.reset()
+        scope.launch(Dispatchers.IO) {
+            loop?.join()
+            detector?.close()
+            detector = null
+        }
+    }
+
+    /** Listen for the wake word on the panel (microphone stays open) or not. */
+    fun setWakeWord(on: Boolean) {
+        if (wakeEnabled == on) return
+        wakeEnabled = on
+        wakeResetPending = true
+        Voice.update { it.copy(wakeWord = null) }
+        updateMic()
     }
 
     /** The panel's button: start listening, or stop early. */
@@ -168,15 +210,22 @@ class VoiceSatellite(
         when {
             c == null -> Voice.update { VoiceUi(VoicePhase.OFFLINE, error = "offline") }
             paused -> Voice.update { it.copy(error = "paused") }
-            micJob != null -> stopMic(sendStop = true)
+            streamTo != null -> stopMic(sendStop = true)
             !hasMicPermission() -> Voice.update { it.copy(error = "microphone") }
-            else -> {
-                player.abort()
-                send(c, "run-pipeline", mapOf("start_stage" to "asr", "end_stage" to "tts", "restart_on_end" to false))
-                Voice.update { VoiceUi(VoicePhase.LISTENING) }
-                startMic(c)
-            }
+            else -> startStream(c, wakeWord = null)
         }
+    }
+
+    /** Starts a pipeline on Home Assistant and sends it what the microphone hears. */
+    private fun startStream(c: Connection, wakeWord: String?) {
+        player.abort()
+        if (wakeWord != null) send(c, "detection", mapOf("name" to wakeWord, "timestamp" to 0))
+        send(c, "run-pipeline", mapOf("start_stage" to "asr", "end_stage" to "tts", "restart_on_end" to false))
+        streamStarted = SystemClock.elapsedRealtime()
+        streamTo = c
+        onActivity()
+        Voice.update { VoiceUi(VoicePhase.LISTENING, wakeWord = it.wakeWord) }
+        updateMic()
     }
 
     private suspend fun serve(c: Connection) = coroutineScope {
@@ -204,7 +253,7 @@ class VoiceSatellite(
     private fun handle(c: Connection, e: WyomingEvent) {
         if (e.type != "ping" && e.type != "audio-chunk") Log.d(TAG, "<- $e")
         when (e.type) {
-            "describe" -> send(c, "info", WyomingCodec.info(satelliteName, version))
+            "describe" -> send(c, "info", WyomingCodec.info(satelliteName, version, wakeSpec?.takeIf { wakeEnabled && !wakeFailed }))
             "ping" -> send(c, "pong", mapOf("text" to e.data.optString("text", "").ifEmpty { null }))
             "run-satellite" -> Unit // handled below
             else -> if (connection !== c) return // pipeline and audio belong to the satellite connection
@@ -220,6 +269,7 @@ class VoiceSatellite(
                 }
                 paused = false
                 Voice.update { if (it.phase == VoicePhase.OFFLINE || it.phase == VoicePhase.PAUSED) VoiceUi(VoicePhase.READY) else it }
+                updateMic()
             }
             "pause-satellite" -> {
                 paused = true
@@ -258,52 +308,136 @@ class VoiceSatellite(
         c.send(WyomingCodec.encode(type, data, payload))
     }
 
-    @SuppressLint("MissingPermission") // checked in talk()
-    private fun startMic(c: Connection) {
-        micJob = scope.launch(Dispatchers.IO) {
-            val minBuffer = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            val record = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, CHUNK_BYTES * 4),
-            )
-            var timedOut = false
-            try {
-                if (record.state != AudioRecord.STATE_INITIALIZED) {
-                    Voice.update { it.copy(phase = VoicePhase.READY, error = "microphone") }
-                    send(c, "audio-stop", mapOf("timestamp" to 0))
-                    return@launch
+    /** Ends the stream to Home Assistant (and, if nothing else needs it, the microphone). */
+    private fun stopMic(sendStop: Boolean) {
+        val c = streamTo
+        streamTo = null
+        if (c != null) {
+            wakeResetPending = true
+            if (sendStop) send(c, "audio-stop", mapOf("timestamp" to 0))
+        }
+        updateMic()
+    }
+
+    private fun wantMic() =
+        streamTo != null || (wakeEnabled && !wakeFailed && connection != null && !paused && hasMicPermission())
+
+    /** Starts or ends the recording loop to match what is wanted. */
+    private fun updateMic() = synchronized(this) {
+        val want = wantMic()
+        val running = micJob?.isActive == true
+        if (want && !running) {
+            micJob = scope.launch(Dispatchers.IO) { micLoop() }
+        } else if (!want && running) {
+            micJob?.cancel()
+            micJob = null
+        }
+        val listening = wakeEnabled && !wakeFailed && want
+        Voice.update { it.copy(wakeWord = if (listening) wakeSpec?.phrase else null) }
+    }
+
+    @SuppressLint("MissingPermission") // wantMic() checks it
+    private suspend fun micLoop() {
+        val self = coroutineContext[Job]
+        val minBuffer = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val record = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, CHUNK_SAMPLES * 2 * 4),
+        )
+        try {
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
+                log("voice: microphone unavailable")
+                Voice.update { it.copy(phase = if (connection == null) VoicePhase.OFFLINE else VoicePhase.READY, error = "microphone") }
+                streamTo?.let { send(it, "audio-stop", mapOf("timestamp" to 0)) }
+                streamTo = null
+                wakeFailed = true
+                return
+            }
+            record.startRecording()
+            val samples = ShortArray(CHUNK_SAMPLES)
+            var streaming: Connection? = null
+            var timestampMs = 0L
+            while (coroutineContext.isActive) {
+                val n = record.read(samples, 0, samples.size)
+                if (n <= 0) continue
+                val target = streamTo
+                if (target !== streaming) {
+                    streaming = target
+                    timestampMs = 0
                 }
-                record.startRecording()
-                val started = SystemClock.elapsedRealtime()
-                val buf = ByteArray(CHUNK_BYTES)
-                var timestampMs = 0L
-                while (isActive) {
-                    if (SystemClock.elapsedRealtime() - started > MAX_LISTEN_MS) {
-                        timedOut = true
-                        break
+                if (target != null) {
+                    if (SystemClock.elapsedRealtime() - streamStarted > MAX_LISTEN_MS) {
+                        stopMic(sendStop = true)
+                        Voice.update { it.copy(phase = VoicePhase.THINKING) }
+                        continue
                     }
-                    val n = record.read(buf, 0, buf.size)
-                    if (n <= 0) continue
-                    send(c, "audio-chunk", WyomingCodec.audioFormat(RATE, 2, 1, timestampMs), buf.copyOf(n))
-                    timestampMs += n / 2 * 1000L / RATE
+                    send(target, "audio-chunk", WyomingCodec.audioFormat(RATE, 2, 1, timestampMs), toBytes(samples, n))
+                    timestampMs += n * 1000L / RATE
+                } else if (wakeEnabled) {
+                    listenForWakeWord(samples, n)
                 }
-            } finally {
-                runCatching { record.stop() }
-                record.release()
+                if (!wantMic()) break
             }
-            if (timedOut) {
-                send(c, "audio-stop", mapOf("timestamp" to 0))
-                micJob = null
-                Voice.update { it.copy(phase = VoicePhase.THINKING) }
-            }
+        } finally {
+            runCatching { record.stop() }
+            record.release()
+            synchronized(this) { if (micJob === self) micJob = null }
+            // Something may have wanted the microphone again while this loop was ending.
+            if (coroutineContext.isActive && wantMic()) updateMic()
         }
     }
 
-    private fun stopMic(sendStop: Boolean) {
-        val job = micJob ?: return
-        micJob = null
-        job.cancel()
-        if (sendStop) connection?.let { send(it, "audio-stop", mapOf("timestamp" to 0)) }
+    private fun listenForWakeWord(samples: ShortArray, n: Int) {
+        val d = detector ?: loadDetector() ?: return
+        if (Voice.ui.value.phase == VoicePhase.SPEAKING) {
+            // The panel's own answer or announcement must not wake it (it may say "Jarvis").
+            wakeResetPending = true
+            return
+        }
+        if (wakeResetPending) {
+            wakeResetPending = false
+            d.reset()
+            frontend.reset()
+        }
+        var heard = false
+        var offset = 0
+        while (offset < n) {
+            offset += frontend.process(samples, offset, n - offset) { features ->
+                if (d.feed(features) != null && d.detected) heard = true
+            }
+        }
+        if (!heard) return
+        val c = connection
+        if (c == null || paused) return
+        log("voice: wake word \"${d.spec.phrase}\" (probability ${"%.2f".format(d.lastProbability)})")
+        startStream(c, wakeWord = d.spec.id)
+    }
+
+    private fun loadDetector(): WakeWordDetector? {
+        if (wakeFailed) return null
+        val spec = wakeSpec
+        val d = try {
+            if (spec == null) error("no model")
+            WakeWordDetector(context, spec)
+        } catch (t: Throwable) { // also a missing native library
+            wakeFailed = true
+            log("voice: wake word unavailable (${t.message})")
+            Voice.update { it.copy(wakeWord = null) }
+            return null
+        }
+        detector = d
+        log("voice: listening for \"${d.spec.phrase}\"")
+        return d
+    }
+
+    private fun toBytes(samples: ShortArray, n: Int): ByteArray {
+        val out = ByteArray(n * 2)
+        for (i in 0 until n) {
+            val v = samples[i].toInt()
+            out[2 * i] = v.toByte()
+            out[2 * i + 1] = (v shr 8).toByte()
+        }
+        return out
     }
 
     private fun hasMicPermission() =
@@ -342,7 +476,7 @@ class VoiceSatellite(
         const val RATE = 16_000
 
         /** 1024 samples of 16-bit mono: 64 ms, the chunk size Home Assistant uses itself. */
-        private const val CHUNK_BYTES = 2048
+        private const val CHUNK_SAMPLES = 1024
 
         /** Home Assistant ends the recording when the speaker stops; this is the backstop. */
         private const val MAX_LISTEN_MS = 15_000L

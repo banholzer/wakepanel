@@ -167,12 +167,15 @@
     <string name="motion_snapshot_hint">Über MQTT (Kamera-Entität), höchstens alle 10 Sekunden.</string>
     <string name="ha_camera">Kamera</string>
     <string name="voice_section">Sprachassistent (Assist)</string>
-    <string name="voice_hint">Das Panel als Assist-Satellit: Mikrofon-Knopf antippen und sprechen; Home Assistant antwortet über den Lautsprecher des Panels und kann dort Ansagen machen. Home Assistant findet das Panel selbst (Einstellungen → Geräte &amp; Dienste → gefunden: Wyoming Protocol). Das Mikrofon nimmt nur nach einem Tippen auf.</string>
+    <string name="voice_hint">Das Panel als Assist-Satellit: Mikrofon-Knopf antippen und sprechen; Home Assistant antwortet über den Lautsprecher des Panels und kann dort Ansagen machen. Home Assistant findet das Panel selbst (Einstellungen → Geräte &amp; Dienste → gefunden: Wyoming Protocol). Ohne Wake Word nimmt das Mikrofon nur nach einem Tippen auf.</string>
     <string name="voice_enabled">Sprachassistent</string>
     <string name="action_grant_mic">Mikrofon erlauben</string>
     <string name="voice_button">Mikrofon-Knopf auf dem Panel</string>
     <string name="voice_button_hint">Unten links. Ohne ihn spielt das Panel nur Ansagen.</string>
     <string name="voice_port">Port</string>
+    <string name="wake_word">Wake Word \"Hey Jarvis\"</string>
+    <string name="wake_word_hint">Das Mikrofon bleibt offen und das Panel selbst hört auf das Wake Word; erst was danach kommt, geht an Home Assistant. Android zeigt solange die Mikrofon-Anzeige. Auf englische Aussprache trainiert.</string>
+    <string name="voice_status_wake">Hört auf \"%1$s\"</string>
     <string name="voice_status_offline">Wartet auf Home Assistant</string>
     <string name="voice_status_paused">In Home Assistant stummgeschaltet</string>
     <string name="voice_status_connected">Mit Home Assistant verbunden</string>
@@ -203,5 +206,5 @@
     <string name="status_mic">Mikrofonzugriff</string>
     <string name="wake_tuning_hint">Der Tab Live zeigt, was die Kamera sieht und wann sie das Panel wecken würde.</string>
     <string name="voice_howto_title">So geht\'s</string>
-    <string name="voice_howto">1. Sprachassistent einschalten und das Mikrofon erlauben.\n2. In Home Assistant: Einstellungen → Geräte &amp; Dienste → gefunden \"Wyoming Protocol\" → hinzufügen; dann auf der Geräteseite die Assist-Pipeline wählen.\n3. Auf dem Panel den Mikrofon-Knopf antippen und sprechen, z. B. \"Schalte Wohnzimmer aus\", \"Wie ist das Wetter?\" oder einen Satz aus eigenen Automationen.\n\nHome Assistant kann auf dem Panel auch Ansagen machen (assist_satellite.announce).</string>
+    <string name="voice_howto">1. Sprachassistent einschalten und das Mikrofon erlauben.\n2. In Home Assistant: Einstellungen → Geräte &amp; Dienste → gefunden \"Wyoming Protocol\" → hinzufügen; dann auf der Geräteseite die Assist-Pipeline wählen.\n3. \"Hey Jarvis\" sagen (mit Wake Word) oder auf dem Panel den Mikrofon-Knopf antippen, dann sprechen, z. B. \"Schalte Wohnzimmer aus\", \"Wie ist das Wetter?\" oder einen Satz aus eigenen Automationen.\n\nHome Assistant kann auf dem Panel auch Ansagen machen (assist_satellite.announce).</string>
 </resources>

@@ -75,7 +75,7 @@ for notifications ("someone is in the hallway", with the picture).
 
 ## Voice assistant (Assist satellite)
 
-Off by default. Settings → Home Assistant → **Voice assistant**: switch it on
+Off by default. Settings → Voice → **Voice assistant**: switch it on
 and allow the microphone. The panel then offers itself on the network as an
 Assist satellite over the Wyoming protocol (port 10700, zeroconf
 `_wyoming._tcp`). In Home Assistant it appears under Settings → Devices &
@@ -83,17 +83,36 @@ services as a discovered **Wyoming Protocol** device; add it (or add the
 integration by hand with the panel's IP address and port 10700). Then choose
 the Assist pipeline on the new device page.
 
-- **Talk:** tap the microphone button (bottom left). The panel listens until
+- **Talk:** say **"Hey Jarvis"** (with the wake word on, see below) or tap
+  the microphone button (bottom left). The panel listens until
   Home Assistant detects the end of the sentence (at most 15 seconds), shows
   what it understood and the answer, and plays the answer at the media volume
   (the Volume entity).
 - **Announcements:** `assist_satellite.announce` with the panel's satellite
   entity plays a message or media on the panel.
-- The microphone records only after a tap; nothing is streamed otherwise.
-  Android's microphone indicator shows while it records.
-- Not yet: a wake word (next step), and "ask and wait for an answer"
+- Without the wake word the microphone records only after a tap; nothing is
+  streamed otherwise. Android's microphone indicator shows while it records.
+- Not yet: "ask and wait for an answer"
   (`assist_satellite.start_conversation`), which Home Assistant does not offer
   for Wyoming satellites yet.
+
+### Wake word "Hey Jarvis"
+
+Settings → Voice → **Wake word "Hey Jarvis"** (off by default). The
+microphone then stays open and the panel itself listens for the wake word with
+a [microWakeWord](https://github.com/kahrendt/microWakeWord) model (the
+"Hey Jarvis" model of ESPHome's voice devices, run with LiteRT). Audio leaves
+the panel only after the wake word, as after a tap; the panel tells Home
+Assistant which wake word it heard. Android's microphone indicator stays on
+while the wake word listens.
+
+- It does not listen while the panel itself speaks (answers, announcements).
+- After a detection it waits about 3 seconds before it can trigger again.
+- The model was trained on English pronunciation: say "Hey Jarvis" the
+  English way. A synthetic German voice scored 0.93 against a threshold of
+  0.97 in the tests (see [testing](testing.md)), so a strong accent may need
+  a second try.
+- It also works while the display is off; the conversation wakes the panel.
 
 Sentences that work out of the box include lights ("Schalte Wohnzimmer
 aus"), weather ("Wie ist das Wetter?") for exposed entities, and anything
@@ -162,5 +181,5 @@ Entity ids depend on the device name; look them up on the device page.
 
 ## Coming next
 
-- **Wake word** on the panel (microWakeWord, on the device: "Okay Nabu",
-  "Hey Jarvis", ...), so the voice assistant works without a tap.
+- More wake words ("Okay Nabu", "Hey Mycroft", "Alexa") and a sensitivity
+  setting.

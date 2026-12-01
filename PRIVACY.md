@@ -21,8 +21,11 @@ WakePanel uses the camera to notice when someone is in the room. In detail:
 - **Microphone (voice assistant, off by default):** records only after a tap
   on the microphone button, until Home Assistant detects the end of the
   sentence (at most 15 seconds), and sends that audio only to your Home
-  Assistant over the local network. Nothing is recorded otherwise and nothing
-  is stored on the panel.
+  Assistant over the local network. Nothing is stored on the panel.
+- **Wake word (off by default):** when you switch it on, the microphone stays
+  open and the audio is analysed in memory on the panel for "Hey Jarvis";
+  only after the wake word is audio sent to Home Assistant, as after a tap.
+  Android shows its microphone indicator meanwhile.
 - **Settings** (dashboard URL, timeouts, a salted hash of the settings PIN,
   the MQTT and stream passwords encrypted with a key in the Android keystore) are stored
   locally in the app's private storage and are excluded from Android backups.

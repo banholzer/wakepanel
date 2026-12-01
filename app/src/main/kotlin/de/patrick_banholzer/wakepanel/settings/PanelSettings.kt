@@ -98,6 +98,8 @@ data class PanelSettings(
     val voicePort: Int = 10700,
     /** The microphone button on the panel. */
     val voiceButton: Boolean = true,
+    /** Listen for "Hey Jarvis" on the panel (microphone always open). */
+    val wakeWord: Boolean = false,
 ) {
     /** The camera also runs when only pictures are wanted (detection then runs too). */
     val cameraWanted: Boolean get() = cameraWake || cameraStream || motionSnapshot

@@ -81,6 +81,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val voiceEnabled = booleanPreferencesKey("voice_enabled")
         val voicePort = intPreferencesKey("voice_port")
         val voiceButton = booleanPreferencesKey("voice_button")
+        val wakeWord = booleanPreferencesKey("wake_word")
     }
 
     private fun fromPreferences(p: Preferences): PanelSettings {
@@ -125,6 +126,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
             voicePort = p[Keys.voicePort] ?: d.voicePort,
             voiceButton = p[Keys.voiceButton] ?: d.voiceButton,
+            wakeWord = p[Keys.wakeWord] ?: d.wakeWord,
         )
     }
 
@@ -168,6 +170,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.voiceEnabled] = s.voiceEnabled
         p[Keys.voicePort] = s.voicePort
         p[Keys.voiceButton] = s.voiceButton
+        p[Keys.wakeWord] = s.wakeWord
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

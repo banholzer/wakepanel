@@ -68,5 +68,9 @@ source) belong in `CLAUDE.local.md`, which is not committed.
   apps"; the relaunch after it needs "Display over other apps" (otherwise
   `BAL_BLOCK`). Where that is missing, or "Install updates automatically" is
   off, the panel asks (dialog while the display is on).
+- Wake word: the frontend must be the single-precision tflite-micro variant
+  (cosf/log1pf, as pymicro-features and ESPHome build it), not the older
+  double one in the TensorFlow repo; LiteRT must run without XNNPACK, else
+  probabilities drift from the reference by up to 0.04.
 - The emulator's idle timeout may be left at a few seconds by earlier tests:
   a dialog disappears with the display. `tools/panel.sh cmd --ei idle 300`.

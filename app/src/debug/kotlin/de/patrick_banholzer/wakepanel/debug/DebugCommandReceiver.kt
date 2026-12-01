@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
  *   --ez stream <bool>          --ei streamport <port>      --es streampass <password>
  *   --ez snapshot <bool>        (picture to Home Assistant on motion)
  *   --ez voice <bool>           --es voicecmd talk          (the microphone button)
+ *   --ez wakeword <bool>
  *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
@@ -72,6 +73,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         if (intent.hasExtra("streamport")) intent.getIntExtra("streamport", 8081).let { v -> changes += { it.copy(streamPort = v) } }
         intent.getStringExtra("streampass")?.let { app.secrets.setStreamPassword(it) }
         if (intent.hasExtra("voice")) intent.getBooleanExtra("voice", false).let { v -> changes += { it.copy(voiceEnabled = v) } }
+        if (intent.hasExtra("wakeword")) intent.getBooleanExtra("wakeword", false).let { v -> changes += { it.copy(wakeWord = v) } }
         if (intent.getStringExtra("voicecmd") == "talk") {
             de.patrick_banholzer.wakepanel.voice.Voice.satellite?.talk()
         }

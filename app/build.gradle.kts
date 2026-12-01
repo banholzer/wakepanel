@@ -53,6 +53,8 @@ android {
         buildConfigField("String", "DEFAULT_UPDATE_URL", "\"${defaultUpdateUrl.replace("\"", "")}\"")
         buildConfigField("boolean", "DEV_UPDATES", devUpdates.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // LiteRT (wake word) ships native code; 32-bit x86 has no wall tablets worth the 6 MB.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -120,6 +122,7 @@ dependencies {
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.litert)
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(platform(libs.compose.bom))
