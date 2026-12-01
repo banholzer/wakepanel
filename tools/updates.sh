@@ -18,6 +18,9 @@
 # (another file: $WAKEPANEL_CONFIG; values from the file win). Then
 # publish builds that URL in, and also pushes the latest APK of each variant to
 # that repository as a single commit (force-pushed, so its history stays small).
+# With a custom domain as WAKEPANEL_PAGES_URL (https://updates.example.org/),
+# each commit carries the CNAME file; the domain's DNS must point at
+# <user>.github.io.
 # Each version.properties names its URL as updateUrl; panels that still use
 # another source switch to it on their next check.
 #
@@ -131,6 +134,10 @@ push_pages() {
   done
   write_index "$work"
   touch "$work/.nojekyll"
+  # A custom domain (anything but <user>.github.io) must be in every commit, or
+  # GitHub Pages drops it with the next force-push.
+  local site="${PAGES_URL#*://}"; site="${site%%/*}"
+  [[ "$site" == *.github.io ]] || echo "$site" > "$work/CNAME"
   printf '%s\n' '# WakePanel update source' '' \
     'Test builds of WakePanel, served by GitHub Pages. Written by `tools/updates.sh publish`;' \
     'each publish replaces the whole history of this repository.' > "$work/README.md"
