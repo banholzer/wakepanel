@@ -124,8 +124,8 @@ keeps the preferred pipeline.
 
 Settings → Voice → **Radio voice** (off by default) makes answers and
 announcements sound a little tinny, as over a radio: the panel narrows the band
-(150–7000 Hz), adds a presence peak, a light metallic resonance and gentle
-saturation before it plays them. It takes effect with the
+(150–7000 Hz), adds a presence peak, and a light metallic
+resonance before it plays them. It takes effect with the
 next answer.
 
 Sentences that work out of the box include lights ("Schalte Wohnzimmer

@@ -4,15 +4,18 @@
 package de.patrick_banholzer.wakepanel.voice
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.sign
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
  * The "radio voice" for answers and announcements: a slightly narrowed band (150–7000 Hz),
- * a presence peak, a light metallic resonance and gentle saturation.
+ * a presence peak and a light metallic resonance; no saturation, only a limiter
+ * near full scale so peaks the filters raise do not clip.
  * Works on interleaved 16-bit little-endian PCM at any rate, chunk by chunk
  * (a sample split across chunks is carried over).
  */
@@ -64,9 +67,14 @@ class RadioVoice(rate: Int, private val channels: Int) {
             val d = delay[pos]
             delay[pos] = v + COMB_FEEDBACK * d
             pos = (pos + 1) % delay.size
-            v = (v + COMB_MIX * d) * MAKEUP
-            // soft saturation, never above OUTPUT
-            return tanh(DRIVE * v) * OUTPUT
+            return limit((v + COMB_MIX * d) * GAIN)
+        }
+
+        /** Linear below [KNEE], then bends smoothly towards full scale. */
+        private fun limit(v: Double): Double {
+            val a = abs(v)
+            if (a <= KNEE) return v
+            return sign(v) * (KNEE + (1 - KNEE) * tanh((a - KNEE) / (1 - KNEE)))
         }
     }
 
@@ -121,8 +129,7 @@ class RadioVoice(rate: Int, private val channels: Int) {
         private const val COMB_MS = 3.0
         private const val COMB_FEEDBACK = 0.15
         private const val COMB_MIX = 0.12
-        private const val MAKEUP = 1.9
-        private const val DRIVE = 1.0
-        private const val OUTPUT = 0.9
+        private const val GAIN = 1.2
+        private const val KNEE = 0.8
     }
 }

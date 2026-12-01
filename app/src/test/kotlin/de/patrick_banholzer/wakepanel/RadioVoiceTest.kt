@@ -48,11 +48,14 @@ class RadioVoiceTest {
     }
 
     @Test
-    fun loudInputSaturatesInsteadOfWrapping() {
+    fun loudInputIsLimitedInsteadOfWrapping() {
         val rate = 16000
-        val out = samples(through(rate, sine(rate, 1500.0, 1.0)))
+        val out = samples(through(rate, sine(rate, 500.0, 1.0)))
         val peak = out.maxOf { abs(it.toInt()) }
-        assertTrue("peak $peak", peak in 20000..(0.9 * 32767).toInt() + 1)
+        assertTrue("peak $peak", peak in 26000..32767)
+        // a wrapped sample would jump by about 65000
+        val jump = (1 until out.size).maxOf { abs(out[it] - out[it - 1]) }
+        assertTrue("largest step $jump", jump < 20000)
     }
 
     @Test
