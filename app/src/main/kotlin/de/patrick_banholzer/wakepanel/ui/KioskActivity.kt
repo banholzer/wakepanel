@@ -6,6 +6,7 @@ package de.patrick_banholzer.wakepanel.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -37,6 +38,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
+import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.power.PanelCommand
 import de.patrick_banholzer.wakepanel.power.ScreenPower
 import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
@@ -232,6 +234,12 @@ class KioskActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         when (intent?.action) {
             ACTION_EXIT -> {
+                // The activity is exported (launcher): another app could send this action.
+                // Only the settings, in this process, know the token.
+                if (intent.getStringExtra(EXTRA_EXIT_TOKEN) != exitToken) {
+                    app.hub.log(EventSource.SYSTEM, "exit refused: request from outside the app")
+                    return
+                }
                 app.kiosk.suspend(this, app.settingsRepository.current)
                 SensorService.stop(this)
                 finishAndRemoveTask()
@@ -478,7 +486,18 @@ class KioskActivity : ComponentActivity() {
     companion object {
         /** Asked about device admin in this process already. */
         private var adminAsked = false
-        const val ACTION_EXIT = "de.patrick_banholzer.wakepanel.EXIT"
+        private const val ACTION_EXIT = "de.patrick_banholzer.wakepanel.EXIT"
+        private const val EXTRA_EXIT_TOKEN = "exit_token"
+
+        /** Made up per process; an exit request without it is ignored (see [handleIntent]). */
+        private val exitToken: String = java.util.UUID.randomUUID().toString()
+
+        /** Leaves the kiosk and closes the panel; for the settings' exit button (behind the PIN). */
+        fun exitIntent(context: Context): Intent =
+            Intent(context, KioskActivity::class.java)
+                .setAction(ACTION_EXIT)
+                .putExtra(EXTRA_EXIT_TOKEN, exitToken)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         const val ACTION_RELOAD = "de.patrick_banholzer.wakepanel.RELOAD"
         private const val CORNER_DP = 72f
         private const val HARD_RELOAD_WINDOW_MS = 10_000L

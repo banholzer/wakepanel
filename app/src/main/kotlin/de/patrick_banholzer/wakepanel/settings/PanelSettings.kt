@@ -96,6 +96,11 @@ data class PanelSettings(
     /** Assist satellite over Wyoming (see voice/VoiceSatellite). */
     val voiceEnabled: Boolean = false,
     val voicePort: Int = 10700,
+    /**
+     * The only address that may use the satellite (IP or host name). Empty: the
+     * first Home Assistant that connects is remembered here (see voice/VoicePeers).
+     */
+    val voiceAllowedHost: String = "",
     /** The microphone button on the panel. */
     val voiceButton: Boolean = true,
     /** Listen for "Hey Jarvis" on the panel (microphone always open). */

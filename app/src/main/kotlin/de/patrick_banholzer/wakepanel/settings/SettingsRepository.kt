@@ -80,6 +80,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val motionSnapshot = booleanPreferencesKey("motion_snapshot")
         val voiceEnabled = booleanPreferencesKey("voice_enabled")
         val voicePort = intPreferencesKey("voice_port")
+        val voiceAllowedHost = stringPreferencesKey("voice_allowed_host")
         val voiceButton = booleanPreferencesKey("voice_button")
         val wakeWord = booleanPreferencesKey("wake_word")
         val radioVoice = booleanPreferencesKey("radio_voice")
@@ -126,6 +127,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             motionSnapshot = p[Keys.motionSnapshot] ?: d.motionSnapshot,
             voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
             voicePort = p[Keys.voicePort] ?: d.voicePort,
+            voiceAllowedHost = p[Keys.voiceAllowedHost] ?: d.voiceAllowedHost,
             voiceButton = p[Keys.voiceButton] ?: d.voiceButton,
             wakeWord = p[Keys.wakeWord] ?: d.wakeWord,
             radioVoice = p[Keys.radioVoice] ?: d.radioVoice,
@@ -171,6 +173,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.motionSnapshot] = s.motionSnapshot
         p[Keys.voiceEnabled] = s.voiceEnabled
         p[Keys.voicePort] = s.voicePort
+        p[Keys.voiceAllowedHost] = s.voiceAllowedHost
         p[Keys.voiceButton] = s.voiceButton
         p[Keys.wakeWord] = s.wakeWord
         p[Keys.radioVoice] = s.radioVoice

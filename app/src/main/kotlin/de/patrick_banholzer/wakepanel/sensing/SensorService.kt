@@ -157,6 +157,8 @@ class SensorService : LifecycleService() {
                         serviceName = s.haDeviceId.ifEmpty { "wakepanel-${Build.MODEL}" },
                         satelliteName = voiceName(s),
                         version = BuildConfig.VERSION_NAME,
+                        allowedHost = s.voiceAllowedHost,
+                        onPaired = { host -> app.scope.launch { app.settingsRepository.update { it.copy(voiceAllowedHost = host) } } },
                         onActivity = app.hub::onUserActivity,
                         log = { app.hub.log(EventSource.SYSTEM, it) },
                     ).also { it.start() }
@@ -169,6 +171,7 @@ class SensorService : LifecycleService() {
                 goForeground()
             }
         }
+        voice?.setAllowedHost(s.voiceAllowedHost)
         voice?.setWakeWord(s.wakeWord)
         voice?.setRadioVoice(s.radioVoice)
 

@@ -24,6 +24,7 @@ class WyomingEvent(val type: String, val data: JSONObject = JSONObject(), val pa
 object WyomingCodec {
     const val VERSION = "1.8.0"
     private const val MAX_LINE = 64 * 1024
+    private const val MAX_DATA = 1024 * 1024
     private const val MAX_PAYLOAD = 4 * 1024 * 1024
 
     fun encode(type: String, data: Map<String, Any?> = emptyMap(), payload: ByteArray? = null): ByteArray {
@@ -44,6 +45,8 @@ object WyomingCodec {
         val header = JSONObject(readLine(input))
         val data = header.optJSONObject("data") ?: JSONObject()
         val dataLength = header.optInt("data_length", 0)
+        // Checked before reading: the buffer is allocated up front, a huge length would end the process.
+        if (dataLength > MAX_DATA) throw IOException("data of $dataLength bytes refused")
         if (dataLength > 0) {
             val extra = JSONObject(String(readExactly(input, dataLength), Charsets.UTF_8))
             extra.keys().forEach { data.put(it, extra.get(it)) }

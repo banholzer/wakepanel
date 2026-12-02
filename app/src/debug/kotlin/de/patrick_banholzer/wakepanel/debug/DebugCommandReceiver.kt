@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
  *   --ez snapshot <bool>        (picture to Home Assistant on motion)
  *   --ez voice <bool>           --es voicecmd talk          (the microphone button)
  *   --ez wakeword <bool>        --ez radiovoice <bool>
+ *   --es voicehost <host>       (only this host may use the satellite; "-" pairs anew)
  *   --ez releaseowner true      give up device owner (to test without it)
  *   --es update check           check the update source now and install
  * The result data (shown by `am broadcast`) is the hub's state dump.
@@ -74,6 +75,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         intent.getStringExtra("streampass")?.let { app.secrets.setStreamPassword(it) }
         if (intent.hasExtra("voice")) intent.getBooleanExtra("voice", false).let { v -> changes += { it.copy(voiceEnabled = v) } }
         if (intent.hasExtra("wakeword")) intent.getBooleanExtra("wakeword", false).let { v -> changes += { it.copy(wakeWord = v) } }
+        intent.getStringExtra("voicehost")?.let { v -> changes += { it.copy(voiceAllowedHost = if (v == "-") "" else v) } }
         if (intent.hasExtra("radiovoice")) intent.getBooleanExtra("radiovoice", false).let { v -> changes += { it.copy(radioVoice = v) } }
         if (intent.getStringExtra("voicecmd") == "talk") {
             de.patrick_banholzer.wakepanel.voice.Voice.satellite?.talk()

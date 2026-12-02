@@ -557,6 +557,11 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
     TextSetting(s.voicePort.toString(), R.string.voice_port, "10700", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
         up { it.copy(voicePort = v.toInt()) }
     }
+    TextSetting(
+        s.voiceAllowedHost, R.string.voice_host, "192.168.1.20", KeyboardType.Uri, allowEmpty = true,
+        valid = { it.trim().none(Char::isWhitespace) },
+    ) { v -> up { it.copy(voiceAllowedHost = v.trim()) } }
+    Hint(stringResource(R.string.voice_host_hint))
     Text(
         stringResource(
             when (status.voice.phase) {

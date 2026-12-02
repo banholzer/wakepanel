@@ -173,6 +173,8 @@
     <string name="voice_button">Mikrofon-Knopf auf dem Panel</string>
     <string name="voice_button_hint">Unten links. Ohne ihn spielt das Panel nur Ansagen.</string>
     <string name="voice_port">Port</string>
+    <string name="voice_host">Home Assistant (Host oder IP)</string>
+    <string name="voice_host_hint">Nur diese Adresse darf den Satelliten nutzen. Bleibt das Feld leer, merkt sich das Panel das erste Home Assistant, das sich verbindet. Leeren, wenn Home Assistant eine andere Adresse bekommt.</string>
     <string name="wake_word">Wake Word \"Hey Jarvis\"</string>
     <string name="wake_word_hint">Das Mikrofon bleibt offen und das Panel selbst hört auf das Wake Word; erst was danach kommt, geht an Home Assistant. Android zeigt solange die Mikrofon-Anzeige. Auf englische Aussprache trainiert.</string>
     <string name="radio_voice">Funkstimme</string>

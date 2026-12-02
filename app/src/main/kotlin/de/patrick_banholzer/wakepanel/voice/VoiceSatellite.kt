@@ -34,6 +34,7 @@ import kotlin.coroutines.coroutineContext
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -93,6 +94,10 @@ class VoiceSatellite(
     private val serviceName: String,
     private val satelliteName: String,
     private val version: String,
+    /** The Home Assistant host from the settings; empty: pair with the first (see [VoicePeers]). */
+    allowedHost: String,
+    /** Called with the address paired with, to be written to the settings. */
+    private val onPaired: (String) -> Unit,
     /** Keeps the panel awake while a conversation runs. */
     private val onActivity: () -> Unit,
     private val log: (String) -> Unit,
@@ -129,8 +134,21 @@ class VoiceSatellite(
     private val player = PcmPlayer(scope)
     private var nsdListener: NsdManager.RegistrationListener? = null
 
+    /** Who may connect: the settings' value, or the address paired with since. */
+    @Volatile
+    private var allowedHost = allowedHost.trim()
+
+    /** The settings' value last seen, so a pairing is not undone before it is saved. */
+    private var settingsHost = allowedHost.trim()
+
+    /** Logged once per address, not at every attempt. */
+    @Volatile
+    private var lastRefused: String? = null
+
     /** Messages go out in order through one writer, from any thread (also the button's). */
     private class Connection(val socket: Socket, val out: OutputStream) {
+        val peer: InetAddress = VoicePeers.normalize(socket.inetAddress)
+
         val outgoing = Channel<ByteArray>(Channel.UNLIMITED)
 
         fun send(bytes: ByteArray) {
@@ -168,8 +186,10 @@ class VoiceSatellite(
                 // (discovery, info refresh): every connection is served, and only the one that
                 // sends run-satellite becomes the satellite's.
                 val c = Connection(client, client.getOutputStream())
-                Log.d(TAG, "connection from ${client.inetAddress.hostAddress}")
-                launch { serve(c) }
+                Log.d(TAG, "connection from ${c.peer.hostAddress}")
+                launch {
+                    if (VoicePeers.allowed(c.peer, allowedHost)) serve(c) else refuse(c)
+                }
             }
         }
         advertise()
@@ -193,6 +213,55 @@ class VoiceSatellite(
             detector?.close()
             detector = null
         }
+    }
+
+    /**
+     * The Home Assistant host from the settings changed (entered, or cleared to pair
+     * anew). A connection from another address is closed.
+     */
+    fun setAllowedHost(host: String) {
+        val h = host.trim()
+        synchronized(this) {
+            if (h == settingsHost) return
+            settingsHost = h
+            allowedHost = h
+        }
+        scope.launch(Dispatchers.IO) {
+            val c = connection ?: return@launch
+            if (!VoicePeers.allowed(c.peer, h)) runCatching { c.socket.close() }
+        }
+    }
+
+    /**
+     * Whether [c] may become the satellite's connection. Without a host in the
+     * settings, the first connection to ask pairs the panel with its address.
+     */
+    private fun claim(c: Connection): Boolean {
+        val address = c.peer.hostAddress ?: return false
+        // Pairs only while unpaired; afterwards the pairing (or the settings) decides.
+        val pairedNow = synchronized(this) {
+            if (allowedHost.isEmpty()) {
+                allowedHost = address
+                true
+            } else {
+                false
+            }
+        }
+        // A host name may need a lookup: not while holding the lock the microphone uses.
+        if (!pairedNow) return VoicePeers.allowed(c.peer, allowedHost)
+        log("voice: paired with Home Assistant at $address; other addresses are refused")
+        onPaired(address)
+        return true
+    }
+
+    private fun refuse(c: Connection) {
+        val from = c.peer.hostAddress ?: "?"
+        Log.w(TAG, "refused connection from $from")
+        if (lastRefused != from) {
+            lastRefused = from
+            log("voice: refused connection from $from (only $allowedHost may connect)")
+        }
+        runCatching { c.socket.close() }
     }
 
     /** Listen for the wake word on the panel (microphone stays open) or not. */
@@ -265,6 +334,8 @@ class VoiceSatellite(
         }
         when (e.type) {
             "run-satellite" -> {
+                // A connection from before the pairing, from another address.
+                if (!claim(c)) return refuse(c)
                 val previous = connection
                 if (previous !== c) {
                     // Home Assistant reconnected: the newer satellite connection wins.

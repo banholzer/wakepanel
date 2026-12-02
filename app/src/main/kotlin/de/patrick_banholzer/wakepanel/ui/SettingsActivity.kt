@@ -184,11 +184,7 @@ class SettingsActivity : ComponentActivity() {
         newStreamPassword = { app.secrets.setStreamPassword(SecretStore.newPassword()) },
         requestMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
         exit = {
-            startActivity(
-                Intent(this, KioskActivity::class.java)
-                    .setAction(KioskActivity.ACTION_EXIT)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            )
+            startActivity(KioskActivity.exitIntent(this))
             finish()
         },
     )

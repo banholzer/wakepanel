@@ -92,6 +92,13 @@ the Assist pipeline on the new device page.
   entity plays a message or media on the panel.
 - Without the wake word the microphone records only after a tap; nothing is
   streamed otherwise. Android's microphone indicator shows while it records.
+- **Only your Home Assistant may connect.** Wyoming itself has no login, and
+  whoever runs the satellite receives what the microphone hears after the wake
+  word. So the panel pairs with the first Home Assistant that connects and
+  writes its address to Settings → Voice → **Home Assistant (host or IP)**;
+  connections from other addresses are closed (the event log names them). Enter
+  the address there yourself to fix it in advance, and clear the field when
+  Home Assistant moves to another address, so the panel pairs anew.
 - Not yet: "ask and wait for an answer"
   (`assist_satellite.start_conversation`), which Home Assistant does not offer
   for Wyoming satellites yet.

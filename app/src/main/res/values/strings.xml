@@ -174,6 +174,8 @@
     <string name="voice_button">Microphone button on the panel</string>
     <string name="voice_button_hint">Bottom left. Without it, the panel only plays announcements.</string>
     <string name="voice_port">Port</string>
+    <string name="voice_host">Home Assistant (host or IP)</string>
+    <string name="voice_host_hint">Only this address may use the satellite. Left empty, the panel remembers the first Home Assistant that connects. Clear it when Home Assistant moves to another address.</string>
     <string name="wake_word">Wake word \"Hey Jarvis\"</string>
     <string name="wake_word_hint">The microphone stays open and the panel itself listens for the wake word; only what follows goes to Home Assistant. Android shows the microphone indicator meanwhile. Trained on English pronunciation.</string>
     <string name="radio_voice">Radio voice</string>
