@@ -1,0 +1,37 @@
+# Build recipe for F-Droid: goes into fdroiddata as metadata/de.patrick_banholzer.wakepanel.yml
+# (merge request on https://gitlab.com/fdroid/fdroiddata, see docs/releasing.md).
+# AllowedAPKSigningKeys is filled in by `tools/release.sh pin`. Before submitting, check
+# the build with fdroidserver (`fdroid build -v -l de.patrick_banholzer.wakepanel`).
+Categories:
+  - Browser
+  - System
+License: AGPL-3.0-only
+AuthorName: Patrick Banholzer
+WebSite: https://github.com/banholzer/wakepanel
+SourceCode: https://github.com/banholzer/wakepanel
+IssueTracker: https://github.com/banholzer/wakepanel/issues
+Changelog: https://github.com/banholzer/wakepanel/releases
+
+AutoName: WakePanel
+
+RepoType: git
+Repo: https://github.com/banholzer/wakepanel.git
+# Reproducible build: F-Droid builds the fdroid flavour itself, compares it with this
+# APK and, if they match, ships the APK with the developer's signature. Remove
+# Binaries and AllowedAPKSigningKeys to let F-Droid sign with its own key instead.
+Binaries: https://github.com/banholzer/wakepanel/releases/download/v%v/wakepanel-%v-fdroid.apk
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 100
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - fdroid
+
+AllowedAPKSigningKeys: 985356c1a5c46aa179cb802e7a6eae47432d48781cebbe4d8c3f40acef4676d5
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 100

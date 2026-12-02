@@ -1,0 +1,5 @@
+First release.
+- Display wakes on presence (front camera) and room light, sleeps when idle
+- Dashboard web view with persistent login, pull to reload, kiosk lock behind a PIN
+- Home Assistant over MQTT: presence, light, display, diagnostics, commands
+- Camera stream and pictures, voice satellite with on-device "Hey Jarvis" (all optional)

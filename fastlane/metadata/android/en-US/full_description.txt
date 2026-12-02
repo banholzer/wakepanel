@@ -1,0 +1,23 @@
+WakePanel turns an Android tablet into a wall panel for Home Assistant or any other web dashboard. The display turns off when nobody is around and wakes up when someone walks in or the light goes on, using the front camera and the ambient light sensor. No motion sensor, no cloud, no extra hardware.
+
+Presence and light
+- Presence wake-up from the front camera: a few low-resolution frames per second, analysed on the device and discarded right away. Noise, flicker, auto exposure, slow daylight changes and single-frame glitches do not count.
+- Light switch detection from the camera and the light sensor: "light on" wakes the panel; for "light off" you choose: ignore, wake, or turn the display off.
+- Idle timeout of your choice, optional fixed brightness.
+- Display off as a black overlay (needs no rights) or really off through device admin. A touch on the dark panel only wakes it.
+
+Dashboard
+- Full-screen web view for any dashboard URL: persistent login, automatic retry, recovery after renderer crashes, optional trust for a self-signed certificate of the dashboard host only.
+- Pull down to reload; pull again to also clear the cache.
+
+Kiosk
+- Kiosk lock behind a PIN: with device owner rights the panel cannot be left; without them, screen pinning and the home-screen option. A hidden gesture opens the settings.
+
+Home Assistant (all optional)
+- MQTT: the panel appears as a device with presence, room light, illuminance, battery, display and diagnostics, and automations can switch the display, reload the dashboard and change settings.
+- Camera pictures: a password-protected MJPEG stream and snapshot on the local network, and a picture on motion.
+- Voice assistant: the panel as an Assist satellite (Wyoming). Tap to talk or say "Hey Jarvis", detected on the panel; answers and announcements play on the panel.
+
+Privacy: no analytics, no ads, no accounts. The app connects only to your dashboard, and to your MQTT broker and Home Assistant if you switch those on. Camera frames stay on the device unless you switch on camera pictures.
+
+Free software under the AGPL-3.0. Not affiliated with Home Assistant or the Open Home Foundation.

@@ -1,0 +1,5 @@
+Erste Version.
+- Display wacht bei Anwesenheit (Frontkamera) und Raumlicht auf, geht bei Ruhe aus
+- Dashboard-Webansicht mit dauerhafter Anmeldung, Ziehen zum Neuladen, Kiosk-Sperre mit PIN
+- Home Assistant über MQTT: Anwesenheit, Licht, Display, Diagnose, Befehle
+- Kamerastream und -bilder, Sprachsatellit mit „Hey Jarvis“ auf dem Gerät (alles optional)

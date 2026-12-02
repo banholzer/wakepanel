@@ -17,7 +17,8 @@ source) belong in `CLAUDE.local.md`, which is not committed.
 - `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`, `docs/home-assistant.md`,
   `docs/tablet-setup.md`.
 - `tools/panel.sh` adb helper; `tools/updates.sh` update source;
-  `tools/mock-dashboard/` test page.
+  `tools/mock-dashboard/` test page; `tools/demo-dashboard/` page for store
+  screenshots and app reviewers.
 
 ## Build environment
 
@@ -33,8 +34,9 @@ source) belong in `CLAUDE.local.md`, which is not committed.
 
 ```sh
 ./gradlew :motion:test                    # detector + simulation report (motion/build/sim)
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug
 # instrumented tests: see docs/testing.md (install APKs, am instrument)
+tools/release.sh pin|prepare|build|sign|verify|publish   # releases, docs/releasing.md
 ```
 
 ## Gotchas found so far
@@ -58,6 +60,12 @@ source) belong in `CLAUDE.local.md`, which is not committed.
   Panels follow `updateUrl` in `version.properties` to a new source.
   `WAKEPANEL_CONFIG=/dev/null WAKEPANEL_UPDATES=<dir>` publishes a test source
   without touching the real one.
+- Flavours `github` (self-update), `fdroid`, `play`; release builds are unsigned
+  and `tools/release.sh sign` signs them with v2+v3 only and
+  `--alignment-preserved`: anything else changes bytes before the signing block
+  and breaks F-Droid's reproducible build. Release versionCode/versionName are
+  literals in `app/build.gradle.kts` (F-Droid parses them); debug builds keep
+  commit-time codes. Process: `docs/releasing.md`.
 - WebView follows the system font scale (text grows, HA's boxes do not):
   `textZoom = 100` is set on purpose.
 - SwipeRefreshLayout records the gesture start only on an ACTION_DOWN it does
@@ -72,5 +80,12 @@ source) belong in `CLAUDE.local.md`, which is not committed.
   (cosf/log1pf, as pymicro-features and ESPHome build it), not the older
   double one in the TensorFlow repo; LiteRT must run without XNNPACK, else
   probabilities drift from the reference by up to 0.04.
+- After `wm size`/`wm density` on the emulator the WebView keeps its old
+  layout until the app process restarts (`adb shell run-as <pkg> kill <pid>`
+  worked; after `am force-stop` the old instance was still there). The
+  WebView also caches pages from `python3 -m http.server`: a new port gives a
+  fresh page.
+- Settings must also work on a phone in portrait (Play reviewers and testers):
+  below `NARROW` (400 dp) labels go above their controls.
 - The emulator's idle timeout may be left at a few seconds by earlier tests:
   a dialog disappears with the display. `tools/panel.sh cmd --ei idle 300`.

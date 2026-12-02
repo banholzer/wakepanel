@@ -50,6 +50,18 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
   every number the detector uses, plus an event log.
 - English and German.
 
+## Installation
+
+- **GitHub Releases:** `wakepanel-<version>.apk` from the
+  [releases](https://github.com/banholzer/wakepanel/releases). This build
+  updates itself from the release channel (Settings → Updates).
+- **F-Droid** and **Google Play:** in preparation.
+
+Every release APK is signed with the same key. Its certificate's SHA-256
+fingerprint is in [tools/release-cert.sha256](tools/release-cert.sha256); check
+a download with `apksigner verify --print-certs wakepanel-<version>.apk`.
+Setting up the tablet: [docs/tablet-setup.md](docs/tablet-setup.md).
+
 ## How the wake-up detection works
 
 The camera runs an analysis-only stream (no preview) at about 320×240 with the
@@ -129,7 +141,7 @@ An update source is any HTTP directory with the APK and a `version.properties`.
 `tools/updates.sh` serves one from the machine that builds the APKs:
 
 ```sh
-tools/updates.sh publish debug        # or: release (needs keystore.properties)
+tools/updates.sh publish debug        # build and publish a debug APK
 tools/updates.sh serve                # http://<this-host>:8765/, keep it running
 tools/updates.sh install-service      # or: serve permanently as a systemd user service
 tools/updates.sh status               # what is published, and the URL for the panel
@@ -155,31 +167,32 @@ build is still signed where it is built, so the key never leaves that machine. E
 different URL there switches to it, so panels move to a new source on their
 own. Only an APK signed with the same key as the installed app installs:
 debug builds from one machine update each other, release builds need the
-same release key. A CI build is signed with another key and cannot update a
-locally built panel. Turn self-update off for store builds with
-`-Pwakepanel.selfUpdate=false` (Google Play does not allow apps that update
-themselves; the store build must also drop `REQUEST_INSTALL_PACKAGES` and
-`UPDATE_PACKAGES_WITHOUT_USER_ACTION`).
+same release key. `tools/release.sh publish` puts each release into the
+`release/` channel. Only the `github` build updates itself: the F-Droid and
+Play builds have neither the code path nor the install permissions (Google Play
+does not allow apps that update themselves; F-Droid updates its builds itself).
 
-`versionCode` is the number of minutes from 2026-01-01 to the last commit
-(`tools/updates.sh` uses the current time instead), so every publish is newer
-than the last.
+Debug builds take as `versionCode` the number of minutes from 2026-01-01 to
+the last commit (`tools/updates.sh` uses the current time instead), so every
+publish is newer than the last. Releases have their own numbers (see
+[docs/releasing.md](docs/releasing.md)).
 
 ## Building
 
 Requirements: JDK 17+ (21 recommended), Android SDK with platform 37.2.
 
 ```sh
-./gradlew :motion:test                 # detector tests + simulation report
-./gradlew :app:testDebugUnitTest       # app logic tests (JVM)
-./gradlew :app:assembleDebug           # debug APK (application id ...wakepanel.debug)
-./gradlew :app:assembleRelease         # release APK, signed if keystore.properties exists
+./gradlew :motion:test                      # detector tests + simulation report
+./gradlew :app:testGithubDebugUnitTest      # app logic tests (JVM)
+./gradlew :app:assembleGithubDebug          # debug APK (application id ...wakepanel.debug)
+./gradlew :app:assembleFdroidRelease        # unsigned release APK, F-Droid flavour
 ```
 
-Release signing reads `keystore.properties` in the project root (`storeFile`,
-`storePassword`, `keyAlias`, `keyPassword`) or the environment variables
-`WAKEPANEL_KEYSTORE`, `WAKEPANEL_KEYSTORE_PASSWORD`, `WAKEPANEL_KEY_ALIAS`,
-`WAKEPANEL_KEY_PASSWORD`. Neither belongs in the repository.
+Three flavours, one per way of distribution: `github` (direct download,
+updates itself), `fdroid` and `play` (no self-update; the Play build also
+leaves out the battery optimisation prompt). Release builds come out
+unsigned; `tools/release.sh` signs them (see
+[docs/releasing.md](docs/releasing.md)).
 
 ## Testing
 
@@ -190,7 +203,7 @@ Release signing reads `keystore.properties` in the project root (`storeFile`,
   own light) with expected outcomes. `motion/build/sim/` gets a PNG per
   scenario (frames with changed blocks, timeline of the detector) and a
   `summary.md`.
-- **App logic** (`./gradlew :app:testDebugUnitTest`): idle/wake state machine,
+- **App logic** (`./gradlew :app:testGithubDebugUnitTest`): idle/wake state machine,
   settings gesture, PIN, settings mapping.
 - **Emulator** (`app/src/androidTest`): the whole loop on an emulator with the
   simulated camera: idle → off, walk-in → on, light rules, no self-wake in a

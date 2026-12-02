@@ -22,7 +22,7 @@ this, because it does not grant the right to relicense.
 - Keep the detector (`motion/`) free of Android dependencies. A detector change
   needs a scenario in `Scenarios.kt` / `ScenarioTest.kt` that shows the
   improvement and keeps the others green.
-- `./gradlew :motion:test :app:testDebugUnitTest :app:lintDebug` must pass.
+- `./gradlew :motion:test :app:testGithubDebugUnitTest :app:lintGithubDebug` must pass.
 - Only free-software dependencies (the app must stay buildable for F-Droid):
   no Google Play Services, no Firebase, no proprietary ML SDKs.
 - Real-device reports are very welcome: tablet model, Android version, which

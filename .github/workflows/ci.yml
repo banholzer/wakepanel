@@ -19,8 +19,8 @@ jobs:
           # The default list contains 'tools', which cmdline-tools 16 no longer has.
           packages: platform-tools platforms;android-37.2 build-tools;36.1.0
       - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests, lint, debug build
-        run: ./gradlew :motion:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Unit tests, lint, debug build, store builds
+        run: ./gradlew :motion:test :app:testGithubDebugUnitTest :app:lintGithubDebug :app:lintPlayRelease :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest :app:assembleFdroidRelease :app:bundlePlayRelease
       - name: Simulation report
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,9 +56,9 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-front emulated -skin 1920x1200
           # Each line runs on its own; failures are captured, the result is checked below.
           script: |
-            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-            adb install -r -t -g app/build/outputs/apk/debug/app-debug.apk
-            adb install -r -t -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            ./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest
+            adb install -r -t -g app/build/outputs/apk/github/debug/app-github-debug.apk
+            adb install -r -t -g app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
             adb shell dpm set-device-owner de.patrick_banholzer.wakepanel.debug/de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
             adb shell am instrument -w -r de.patrick_banholzer.wakepanel.debug.test/androidx.test.runner.AndroidJUnitRunner > instrument.log || true
             mkdir -p test-failures && adb pull /data/local/tmp/wakepanel-test test-failures/ || true

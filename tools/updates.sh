@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # A local update source for WakePanel panels (see app/.../update/Updater.kt).
 #
-#   tools/updates.sh publish [debug|release]  # build, then publish APK + version.properties
+#   tools/updates.sh publish [debug]          # build a debug APK, publish it + version.properties
+#   tools/updates.sh add release <apk>        # publish a signed release APK (tools/release.sh does)
 #   tools/updates.sh serve [port]             # serve the update directory over HTTP (default 8765)
 #   tools/updates.sh status                   # what is published, and the URL for the panel
 #   tools/updates.sh install-service          # run `serve` permanently as a systemd user service
@@ -26,7 +27,8 @@
 #
 # Panels must already run a build of the same variant signed with the same key:
 # debug builds are signed with this machine's ~/.android/debug.keystore, release
-# builds with keystore.properties. The directory is $WAKEPANEL_UPDATES
+# builds with the release key (tools/release.sh signs them; only the github
+# flavour updates itself). The directory is $WAKEPANEL_UPDATES
 # (default ~/wakepanel-updates), one subdirectory per variant.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -62,40 +64,53 @@ build_tool() {
   echo "${t%/}/$1"
 }
 
+# The update URL a build of this variant gets built in.
+channel_url() {
+  if [[ -n "$PAGES_URL" ]]; then echo "$PAGES_URL$1/"; else echo "http://$(host):$PORT_DEFAULT/$1/"; fi
+}
+
+current_code() {
+  local f="$DIR/$1/version.properties"
+  if [[ -f "$f" ]]; then sed -n 's/^versionCode=//p' "$f"; else echo 0; fi
+}
+
 publish() {
   local variant="${1:-debug}"
-  case "$variant" in debug|release) ;; *) echo "variant must be debug or release" >&2; exit 1 ;; esac
+  if [[ "$variant" != debug ]]; then
+    echo "only debug builds are built here; releases come from tools/release.sh (it calls: $0 add release <apk>)" >&2; exit 1
+  fi
   # Minutes since 2026, like the commit-time default, but from now: uncommitted
   # work gets a new code each time. Never lower than what is already published.
   local code=$(( ($(date +%s) - EPOCH) / 60 ))
-  local out="$DIR/$variant"
-  local current=0
-  [[ -f "$out/version.properties" ]] && current="$(sed -n 's/^versionCode=//p' "$out/version.properties")"
-  if (( code <= current )); then
-    echo "versionCode $code is not above the published $current; wait a minute" >&2; exit 1
+  if (( code <= $(current_code debug) )); then
+    echo "versionCode $code is not above the published $(current_code debug); wait a minute" >&2; exit 1
   fi
   local rev; rev="$(git rev-parse --short HEAD)"
   [[ -n "$(git status --porcelain)" ]] && rev="$rev-dirty"
-  local name="0.1.0+$rev"
-  local task="assembleDebug"; [[ "$variant" == release ]] && task="assembleRelease"
-  local url="http://$(host):$PORT_DEFAULT/$variant/"
-  [[ -n "$PAGES_URL" ]] && url="$PAGES_URL$variant/"
-  local dev=false; [[ "$variant" == debug ]] && dev=true
-  ./gradlew -q ":app:$task" -Pwakepanel.versionCode="$code" -Pwakepanel.versionName="$name" \
-    -Pwakepanel.updateUrl="$url" -Pwakepanel.devUpdates="$dev"
+  # Only the github flavour updates itself.
+  ./gradlew -q :app:assembleGithubDebug -Pwakepanel.versionCode="$code" -Pwakepanel.versionName="0.1.0+$rev" \
+    -Pwakepanel.updateUrl="$(channel_url debug)" -Pwakepanel.devUpdates=true
+  add debug app/build/outputs/apk/github/debug/app-github-debug.apk "$code"
+}
 
-  local apk="app/build/outputs/apk/$variant/app-$variant.apk"
-  if [[ ! -f "$apk" ]]; then
-    echo "$apk missing. A release build needs keystore.properties (see README, Building)." >&2; exit 1
-  fi
+# Publishes a built and signed APK in a channel (debug or release).
+add() {
+  local variant="${1:-}" apk="${2:-}" expected="${3:-}"
+  case "$variant" in debug|release) ;; *) echo "usage: $0 add debug|release <apk>" >&2; exit 1 ;; esac
+  [[ -f "$apk" ]] || { echo "$apk missing" >&2; exit 1; }
   "$(build_tool apksigner)" verify "$apk" >/dev/null
-  local badging pkg vcode
+  local badging pkg code name
   badging="$("$(build_tool aapt2)" dump badging "$apk")"
   badging="${badging%%$'\n'*}" # first line; no pipe into head, which breaks pipefail
   pkg="$(sed -n "s/.*package: name='\([^']*\)'.*/\1/p" <<<"$badging")"
-  vcode="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<<"$badging")"
+  code="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<<"$badging")"
   name="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$badging")" # with the variant's suffix
-  [[ "$vcode" == "$code" ]] || { echo "built versionCode $vcode, expected $code" >&2; exit 1; }
+  if [[ -n "$expected" && "$code" != "$expected" ]]; then echo "built versionCode $code, expected $expected" >&2; exit 1; fi
+  if (( code <= $(current_code "$variant") )); then
+    echo "versionCode $code is not above the published $(current_code "$variant")" >&2; exit 1
+  fi
+  local url out="$DIR/$variant"
+  url="$(channel_url "$variant")"
 
   mkdir -p "$out"
   local file="wakepanel-$code.apk"
@@ -196,8 +211,9 @@ install_service() {
 
 case "${1:-}" in
   publish) shift; publish "$@" ;;
+  add) shift; add "$@" ;;
   serve) shift; serve "$@" ;;
   status) shift; status_url "$@" ;;
   install-service) install_service ;;
-  *) sed -n '3,22p' "$0"; exit 1 ;;
+  *) sed -n '3,23p' "$0"; exit 1 ;;
 esac

@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!--
+  Demo dashboard for store screenshots and for app reviewers (Play "App access"):
+  a made-up home with rooms, lights, climate and energy. Everything is local to
+  the page; the switches only change what the page shows. No requests leave it.
+  Works from phone portrait to 10" landscape.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo home</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #1a2129; --card-on: #2a2418; --line: #2a333d;
+    --text: #e8edf2; --muted: #8b96a3; --accent: #f5b942; --cool: #5fb3d9; --ok: #6cc28a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg);
+         color: var(--text); padding: 20px; -webkit-tap-highlight-color: transparent; user-select: none; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  #time { font-size: 56px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+  #date { color: var(--muted); font-size: 18px; margin-top: 6px; }
+  .weather { text-align: right; }
+  .weather .t { font-size: 40px; font-weight: 300; }
+  .weather .d { color: var(--muted); font-size: 16px; }
+  main { display: grid; gap: 16px; grid-auto-flow: dense; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  h2 { grid-column: 1 / -1; margin: 8px 0 -4px; font-size: 15px; font-weight: 600; color: var(--muted);
+       text-transform: uppercase; letter-spacing: .08em; }
+  .tile { background: var(--card); border-radius: 18px; padding: 16px; min-height: 108px; display: flex;
+          flex-direction: column; justify-content: space-between; transition: background .2s; }
+  .tile .name { font-size: 16px; }
+  .tile .state { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .tile .icon { width: 36px; height: 36px; border-radius: 50%; background: var(--line); display: grid;
+                place-items: center; transition: background .2s; }
+  .tile .icon svg { width: 20px; height: 20px; fill: var(--muted); transition: fill .2s; }
+  .light { cursor: pointer; }
+  .light.on { background: var(--card-on); }
+  .light.on .icon { background: var(--accent); }
+  .light.on .icon svg { fill: #1a1405; }
+  .light.on .state { color: var(--accent); }
+  .wide { grid-column: span 2; }
+  .big { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 16px; color: var(--muted); }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 10px; }
+  .bar div { height: 100%; border-radius: 4px; }
+  svg.spark { width: 100%; height: 48px; margin-top: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .scene { cursor: pointer; text-align: center; justify-content: center; gap: 6px; min-height: 72px; }
+  .scene:active { background: var(--line); }
+  @media (min-width: 900px) {
+    body { padding: 28px 32px; }
+    main { grid-template-columns: repeat(6, 1fr); }
+    #time { font-size: 72px; }
+  }
+  @media (max-width: 420px) {
+    main { grid-template-columns: 1fr 1fr; }
+    #time { font-size: 48px; }
+    .weather .t { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><div id="time">--:--</div><div id="date"></div></div>
+  <div class="weather"><div class="t">14°</div><div class="d">Partly cloudy · 9° / 16°</div></div>
+</header>
+<main>
+  <h2>Living room</h2>
+  <div class="tile light on" data-name="Ceiling"></div>
+  <div class="tile light on" data-name="Floor lamp"></div>
+  <div class="tile light" data-name="TV backlight"></div>
+  <div class="tile">
+    <div class="name">Air quality</div>
+    <div><div class="big">612 <small>ppm</small></div><div class="state"><span class="dot" style="background:var(--ok)"></span>Good</div></div>
+  </div>
+  <div class="tile wide">
+    <div class="row"><div class="name">Climate</div><div class="state">Heating to 21°</div></div>
+    <div class="big">20.6° <small>46 % humidity</small></div>
+    <svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none">
+      <polyline fill="none" stroke="#f5b942" stroke-width="1.5" vector-effect="non-scaling-stroke"
+        points="0,22 10,21 20,22 30,20 40,17 50,14 60,12 70,11 80,12 90,10 100,9 110,9 120,8"/>
+    </svg>
+  </div>
+
+  <h2>Kitchen &amp; hall</h2>
+  <div class="tile light" data-name="Kitchen"></div>
+  <div class="tile light on" data-name="Counter"></div>
+  <div class="tile light" data-name="Hall"></div>
+  <div class="tile">
+    <div class="name">Front door</div>
+    <div class="state"><span class="dot" style="background:var(--ok)"></span>Locked</div>
+  </div>
+  <div class="tile wide">
+    <div class="row"><div class="name">Washing machine</div><div class="state">38 min left</div></div>
+    <div class="bar"><div style="width:62%;background:var(--cool)"></div></div>
+    <div class="state">Cotton 40° · rinsing</div>
+  </div>
+
+  <h2>Energy today</h2>
+  <div class="tile wide">
+    <div class="name">Solar</div>
+    <div class="big">11.4 <small>kWh</small></div>
+    <svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none">
+      <path fill="rgba(245,185,66,.18)" stroke="#f5b942" stroke-width="1.5" vector-effect="non-scaling-stroke"
+        d="M0,30 L10,30 20,28 30,22 40,14 50,8 60,4 70,5 80,9 90,16 100,24 110,29 120,30 Z"/>
+    </svg>
+  </div>
+  <div class="tile wide">
+    <div class="name">Grid</div>
+    <div class="big">3.2 <small>kWh used · 5.9 kWh fed in</small></div>
+    <div class="bar"><div style="width:35%;background:var(--cool)"></div></div>
+  </div>
+  <div class="tile scene" data-scene="evening"><div class="name">Evening</div><div class="state">Scene</div></div>
+  <div class="tile scene" data-scene="off"><div class="name">All off</div><div class="state">Scene</div></div>
+</main>
+<script>
+  const bulb = '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1z"/></svg>';
+  const lights = [...document.querySelectorAll('.light')];
+  function render(t) {
+    const on = t.classList.contains('on');
+    t.innerHTML = '<div class="icon">' + bulb + '</div><div><div class="name">' + t.dataset.name +
+      '</div><div class="state">' + (on ? 'On · ' + (t.dataset.level || 80) + ' %' : 'Off') + '</div></div>';
+  }
+  lights.forEach(t => { render(t); t.addEventListener('click', () => { t.classList.toggle('on'); render(t); }); });
+  document.querySelectorAll('.scene').forEach(s => s.addEventListener('click', () => {
+    const evening = s.dataset.scene === 'evening';
+    lights.forEach(t => {
+      t.classList.toggle('on', evening && ['Floor lamp', 'TV backlight', 'Counter'].includes(t.dataset.name));
+      t.dataset.level = 40; render(t);
+    });
+  }));
+  // A fixed time for screenshots: ?time=19:42
+  const fixed = new URLSearchParams(location.search).get('time');
+  function tick() {
+    const now = new Date();
+    document.getElementById('time').textContent = fixed ||
+      now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('date').textContent =
+      now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  tick(); setInterval(tick, 10000);
+</script>
+</body>
+</html>

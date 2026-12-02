@@ -20,7 +20,7 @@ moving objects, and the tablet's own screen light.
 ## 2. App logic on the JVM
 
 ```sh
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testGithubDebugUnitTest
 ```
 
 `WakeControllerTest` (idle, touch, motion, light rules, external screen
@@ -54,14 +54,14 @@ emulator runs; at 3 GB and 2560×1600 the emulator was killed by the OOM killer.
 Instrumented tests (simulated camera; device owner for `KioskTest`):
 
 ```sh
-./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-adb install -r -t -g app/build/outputs/apk/debug/app-debug.apk
-adb install -r -t -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest
+adb install -r -t -g app/build/outputs/apk/github/debug/app-github-debug.apk
+adb install -r -t -g app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
 adb shell dpm set-device-owner de.patrick_banholzer.wakepanel.debug/de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
 adb shell am instrument -w -r de.patrick_banholzer.wakepanel.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-`connectedDebugAndroidTest` also works, but tries to uninstall the app
+`connectedGithubDebugAndroidTest` also works, but tries to uninstall the app
 afterwards, which fails for a device owner.
 
 | Test | Checks |

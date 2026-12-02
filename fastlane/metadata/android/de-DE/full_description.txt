@@ -1,0 +1,23 @@
+WakePanel macht aus einem Android-Tablet ein Wandpanel für Home Assistant oder jedes andere Web-Dashboard. Das Display geht aus, wenn niemand da ist, und wieder an, wenn jemand den Raum betritt oder das Licht angeht: über die Frontkamera und den Lichtsensor. Kein Bewegungsmelder, keine Cloud, keine zusätzliche Hardware.
+
+Anwesenheit und Licht
+- Aufwachen bei Anwesenheit über die Frontkamera: wenige Bilder pro Sekunde in niedriger Auflösung, auf dem Gerät ausgewertet und sofort verworfen. Rauschen, Flackern, Belichtungsautomatik, langsame Tageslichtänderungen und einzelne Bildfehler zählen nicht.
+- Erkennt das Einschalten des Lichts über Kamera und Lichtsensor: „Licht an“ weckt das Panel; für „Licht aus“ wählst du: ignorieren, wecken oder Display aus.
+- Frei wählbare Wartezeit bis zum Ausschalten, auf Wunsch feste Helligkeit.
+- Display aus als schwarze Überblendung (ohne besondere Rechte) oder wirklich aus über die Geräteverwaltung. Eine Berührung des dunklen Panels weckt es nur.
+
+Dashboard
+- Vollbild-Webansicht für jede Dashboard-URL: bleibt angemeldet, versucht es bei Verbindungsfehlern automatisch erneut, erholt sich nach Abstürzen des Renderers; auf Wunsch wird ein selbstsigniertes Zertifikat des Dashboard-Hosts akzeptiert, nur für diesen Host.
+- Nach unten ziehen lädt neu; erneut ziehen leert auch den Cache.
+
+Kiosk
+- Kiosk-Sperre hinter einer PIN: mit Device-Owner-Rechten lässt sich das Panel nicht verlassen; ohne sie Bildschirmfixierung und die Option als Startbildschirm. Eine versteckte Geste öffnet die Einstellungen.
+
+Home Assistant (alles optional)
+- MQTT: Das Panel erscheint als Gerät mit Anwesenheit, Raumlicht, Helligkeit, Akku, Display und Diagnosewerten; Automationen können das Display schalten, das Dashboard neu laden und Einstellungen ändern.
+- Kamerabilder: passwortgeschützter MJPEG-Stream und Einzelbild im lokalen Netz sowie ein Bild bei Bewegung.
+- Sprachassistent: das Panel als Assist-Satellit (Wyoming). Tippen und sprechen oder „Hey Jarvis“ sagen, erkannt auf dem Panel; Antworten und Durchsagen kommen aus dem Panel.
+
+Datenschutz: keine Analyse, keine Werbung, keine Konten. Die App verbindet sich nur mit deinem Dashboard und, wenn du es einschaltest, mit deinem MQTT-Broker und Home Assistant. Kamerabilder bleiben auf dem Gerät, solange du die Kamerabilder-Funktion nicht einschaltest.
+
+Freie Software unter der AGPL-3.0. Nicht verbunden mit Home Assistant oder der Open Home Foundation.

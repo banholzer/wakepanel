@@ -29,9 +29,9 @@ case "${1:-}" in
       export ANDROID_SERIAL="$2"
     fi
     cd "$(dirname "$0")/.."
-    ./gradlew -q :app:assembleDebug
+    ./gradlew -q :app:assembleGithubDebug
     # -d: a build from an older commit may have a lower versionCode than an update.
-    "$ADB" install -r -d -t app/build/outputs/apk/debug/app-debug.apk
+    "$ADB" install -r -d -t app/build/outputs/apk/github/debug/app-github-debug.apk
     "$ADB" shell am start -n "$PKG/de.patrick_banholzer.wakepanel.ui.KioskActivity" ;;
   *) sed -n '3,15p' "$0"; exit 1 ;;
 esac

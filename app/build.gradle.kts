@@ -1,34 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-// Release signing comes from keystore.properties (local) or environment variables (CI).
-// Neither is in the repository; without them the release build is left unsigned.
-val keystoreProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
+// Release builds are left unsigned: tools/release.sh signs them afterwards, so the
+// key is only needed for that step (and F-Droid can rebuild the same bytes).
 
-// versionCode must grow with every build a panel should update to. Default: minutes
+// Versions. Release builds use versionCode/versionName from defaultConfig below,
+// written there by tools/release.sh (F-Droid reads them from this file):
+// versionCode = major * 10000 + minor * 100 + patch.
+// Debug builds must grow with every build a test panel should update to: minutes
 // between 2026-01-01 and the last commit, so a commit always builds the same code.
-// tools/updates.sh passes -Pwakepanel.versionCode for builds of uncommitted work.
+// tools/updates.sh passes -Pwakepanel.versionCode (and versionName) for builds of
+// uncommitted work; that wins for every build type.
 val versionEpochSec = 1_767_225_600L // 2026-01-01T00:00:00Z
 val commitTimeSec: Long? = providers.exec {
     commandLine("git", "log", "-1", "--format=%ct")
     isIgnoreExitValue = true
 }.standardOutput.asText.orNull?.trim()?.toLongOrNull()
-val wakepanelVersionCode: Int = providers.gradleProperty("wakepanel.versionCode").orNull?.toInt()
+val versionCodeOverride: Int? = providers.gradleProperty("wakepanel.versionCode").orNull?.toInt()
+val versionNameOverride: String? = providers.gradleProperty("wakepanel.versionName").orNull
+val debugVersionCode: Int = versionCodeOverride
     ?: commitTimeSec?.let { ((it - versionEpochSec) / 60).toInt().coerceAtLeast(1) }
     ?: 1
-// Self-update from a URL the user sets. Store builds must turn it off: Play does not
-// allow apps that update themselves, and F-Droid signs with its own key.
-val selfUpdate: Boolean = providers.gradleProperty("wakepanel.selfUpdate").orNull?.toBoolean() ?: true
-// Set by tools/updates.sh: a published build knows where its updates come from,
+// Set by tools/updates.sh and tools/release.sh: a published github build knows where its updates come from,
 // and development builds check every 5 minutes, also while the display is on.
 val defaultUpdateUrl: String = providers.gradleProperty("wakepanel.updateUrl").orNull ?: ""
 val devUpdates: Boolean = providers.gradleProperty("wakepanel.devUpdates").orNull?.toBoolean() ?: false
@@ -47,25 +43,39 @@ android {
         applicationId = "de.patrick_banholzer.wakepanel"
         minSdk = 26
         targetSdk = 36
-        versionCode = wakepanelVersionCode
-        versionName = providers.gradleProperty("wakepanel.versionName").orNull ?: "0.1.0"
-        buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
-        buildConfigField("String", "DEFAULT_UPDATE_URL", "\"${defaultUpdateUrl.replace("\"", "")}\"")
+        versionCode = 100
+        versionName = "0.1.0"
         buildConfigField("boolean", "DEV_UPDATES", devUpdates.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // LiteRT (wake word) ships native code; 32-bit x86 has no wall tablets worth the 6 MB.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
-    signingConfigs {
-        val storeFile = signingValue("storeFile", "WAKEPANEL_KEYSTORE")
-        if (storeFile != null) {
-            create("release") {
-                this.storeFile = file(storeFile)
-                storePassword = signingValue("storePassword", "WAKEPANEL_KEYSTORE_PASSWORD")
-                keyAlias = signingValue("keyAlias", "WAKEPANEL_KEY_ALIAS")
-                keyPassword = signingValue("keyPassword", "WAKEPANEL_KEY_PASSWORD")
-            }
+    // Where the build is distributed. Self-update (update/Updater) only in "github":
+    // Google Play does not allow apps that update themselves, and F-Droid updates
+    // its builds itself. The install permissions are in src/github/AndroidManifest.xml.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "BATTERY_PROMPT", "true")
+            buildConfigField("String", "DEFAULT_UPDATE_URL", "\"${defaultUpdateUrl.replace("\"", "")}\"")
+        }
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "BATTERY_PROMPT", "true")
+            buildConfigField("String", "DEFAULT_UPDATE_URL", "\"\"")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            // Play allows REQUEST_IGNORE_BATTERY_OPTIMIZATIONS only for a few kinds of
+            // apps: the play build opens the battery settings list instead (src/play).
+            buildConfigField("boolean", "BATTERY_PROMPT", "false")
+            buildConfigField("String", "DEFAULT_UPDATE_URL", "\"\"")
         }
     }
 
@@ -74,7 +84,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -97,6 +106,13 @@ android {
         animationsDisabled = true
     }
 
+    // The dependency metadata block is encrypted for Google; F-Droid refuses APKs
+    // with it. Bundles keep it (Play reads it).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
@@ -105,6 +121,17 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkDependencies = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val code = if (variant.buildType == "debug") debugVersionCode else versionCodeOverride
+        variant.outputs.forEach { output ->
+            code?.let { output.versionCode.set(it) }
+            // Set directly, the build type's versionNameSuffix is not added: add it here.
+            versionNameOverride?.let { output.versionName.set(if (variant.buildType == "debug") "$it-debug" else it) }
+        }
     }
 }
 

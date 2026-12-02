@@ -160,8 +160,14 @@ class SettingsActivity : ComponentActivity() {
             permissionTick++
         },
         requestBattery = {
+            // The Play build has no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: it opens the list,
+            // where the user picks WakePanel and chooses "Don't optimise".
             startActivity(
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri()),
+                if (BuildConfig.BATTERY_PROMPT) {
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri())
+                } else {
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                },
             )
         },
         requestOverlay = {

@@ -9,3 +9,4 @@ captures/
 *.jks
 keystore.properties
 CLAUDE.local.md
+dist/
