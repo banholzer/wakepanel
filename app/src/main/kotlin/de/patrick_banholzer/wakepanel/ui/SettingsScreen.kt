@@ -172,14 +172,26 @@ private fun SettingsContent(
 ) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
-                Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                ConfirmButton(stringResource(R.string.action_exit), stringResource(R.string.confirm_exit), actions.exit)
-                Button(onClick = actions.back) { Text(stringResource(R.string.action_back)) }
+            // Title and buttons in one line on a tablet; on a phone the buttons go below the title.
+            BoxWithConstraints(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)) {
+                val title = @Composable { modifier: Modifier ->
+                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = modifier)
+                }
+                val buttons = @Composable {
+                    ConfirmButton(stringResource(R.string.action_exit), stringResource(R.string.confirm_exit), actions.exit)
+                    Button(onClick = actions.back) { Text(stringResource(R.string.action_back)) }
+                }
+                if (maxWidth >= 600.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        title(Modifier.weight(1f))
+                        buttons()
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        title(Modifier)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+                    }
+                }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 16.dp) {
                 SettingsTab.entries.forEach { t ->
@@ -290,10 +302,13 @@ private fun WakeTab(s: PanelSettings, status: SettingsStatus, actions: SettingsA
             if (!status.cameraGranted) {
                 Button(onClick = actions.requestCamera) { Text(stringResource(R.string.action_grant_camera)) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.camera), Modifier.width(220.dp))
-                Chips(CameraFacing.entries, s.camera, { if (it == CameraFacing.FRONT) R.string.camera_front.str() else R.string.camera_back.str() }) { v ->
-                    up { it.copy(camera = v) }
+            BoxWithConstraints {
+                val labelWidth = if (maxWidth < NARROW) 120.dp else 220.dp
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.camera), Modifier.width(labelWidth))
+                    Chips(CameraFacing.entries, s.camera, { if (it == CameraFacing.FRONT) R.string.camera_front.str() else R.string.camera_back.str() }) { v ->
+                        up { it.copy(camera = v) }
+                    }
                 }
             }
             IntSlider(stringResource(R.string.sensitivity), s.sensitivity, 0..100, { "$it %" }) { v -> up { it.copy(sensitivity = v) } }
@@ -400,10 +415,22 @@ private fun SystemTab(s: PanelSettings, status: SettingsStatus, actions: Setting
                 up { it.copy(autoUpdate = v) }
             }
             if (s.autoUpdate) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.update_interval))
-                    Chips(UpdatePolicy.INTERVALS_MIN, s.updateIntervalMin, { if (it < 60) "$it min" else "${it / 60} h" }) { v ->
-                        up { it.copy(updateIntervalMin = v) }
+                BoxWithConstraints {
+                    val chips = @Composable {
+                        Chips(UpdatePolicy.INTERVALS_MIN, s.updateIntervalMin, { if (it < 60) "$it min" else "${it / 60} h" }) { v ->
+                            up { it.copy(updateIntervalMin = v) }
+                        }
+                    }
+                    if (maxWidth < NARROW) {
+                        Column {
+                            Text(stringResource(R.string.update_interval))
+                            chips()
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.update_interval))
+                            chips()
+                        }
                     }
                 }
                 SwitchRow(stringResource(R.string.update_while_awake), stringResource(R.string.update_while_awake_hint), s.updateWhileAwake) { v ->
@@ -688,8 +715,7 @@ private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> S
 @Composable
 private fun IntSlider(title: String, value: Int, range: IntRange, format: (Int) -> String, step: Int = 1, onChange: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.width(220.dp))
+    val slider = @Composable { modifier: Modifier ->
         Slider(
             value = local,
             onValueChange = { local = it },
@@ -697,11 +723,32 @@ private fun IntSlider(title: String, value: Int, range: IntRange, format: (Int) 
             valueRange = range.first.toFloat()..range.last.toFloat(),
             // Tick marks only for short ranges; long ones (0..100 %) slide continuously.
             steps = ((range.last - range.first) / step - 1).let { if (it in 1..12) it else 0 },
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
         )
-        Text(format(((local / step).roundToInt() * step)), Modifier.width(72.dp))
+    }
+    val shown = format(((local / step).roundToInt() * step))
+    BoxWithConstraints {
+        if (maxWidth < NARROW) {
+            // Phone: title and value above a full-width slider.
+            Column {
+                Row {
+                    Text(title, Modifier.weight(1f))
+                    Text(shown)
+                }
+                slider(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.width(220.dp))
+                slider(Modifier.weight(1f))
+                Text(shown, Modifier.width(72.dp))
+            }
+        }
     }
 }
+
+/** Below this width (a phone in portrait) labels go above their controls instead of beside them. */
+private val NARROW = 400.dp
 
 @Composable
 private fun BrightnessRow(percent: Int, onChange: (Int) -> Unit) {
