@@ -26,8 +26,8 @@ moving objects, and the tablet's own screen light.
 `WakeControllerTest` (idle, touch, motion, light rules, external screen
 events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
 `WakeWordTest` (the audio frontend against the C original, value for value,
-on 2.5 s of test audio; the detection rule; the wake word in the Wyoming
-info), `RadioVoiceTest` (the radio voice keeps the voice band, saturates
+on 2.5 s of test audio; the detection rule; the audio kept before a wake
+word; the made-up MAC; a model for every offered wake word), `RadioVoiceTest` (the radio voice keeps the voice band, saturates
 instead of wrapping, gives the same output however the audio is chunked).
 
 The reference data in `app/src/test/resources/wake` and
@@ -35,7 +35,46 @@ The reference data in `app/src/test/resources/wake` and
 `pymicro-wakeword` 2.5.0 (what Home Assistant uses); the speech clips are
 synthesised with Piper (`en_US-lessac-medium`, `de_DE-thorsten-medium`).
 
-## 3. Emulator
+## 3. ESPHome API on the JVM
+
+```sh
+./gradlew :esphome:test
+```
+
+`NoiseTest` (the responder against the Noise_NNpsk0_25519_ChaChaPoly_SHA256
+test vector from cacophony, public domain, in `src/test/resources`; a wrong
+key and a tampered message are refused), `ProtoSchemaTest` (every message id
+and field number in `Messages.kt` against aioesphomeapi's `api.proto`, MIT,
+copied into `src/test/resources`; the codec round trip), `ApiServerTest`
+(over loopback with a test client playing Home Assistant: plaintext device
+info, provisioning the key over the all-zero key, plaintext and the
+provisioning key refused afterwards, the voice assistant only with the key,
+wake word audio fields only when asked for, removing the key, the key
+surviving a restart).
+
+With Home Assistant's own client (`aioesphomeapi`, pinned to the version in
+Home Assistant's `esphome/manifest.json`; CI runs this too):
+
+```sh
+pip install aioesphomeapi==46.30.0
+./gradlew :esphome:runTestDevice -Pport=16053 &   # answers a conversation by itself
+python3 tools/esphome-check/check.py 127.0.0.1 --port 16053 --forget --announce http://example.invalid/x.mp3
+```
+
+`check.py` plays Home Assistant's part step by step (plaintext device info,
+provisioning, "requires encryption", encrypted device info, wake word
+configuration, a conversation with wake word audio, a streamed answer, an
+announcement, removing the key). Against the app: `adb forward tcp:16053
+tcp:6053`, then the same command; a conversation needs the microphone button
+(`tools/panel.sh cmd --es voicecmd talk`) or a wake word
+(`--es voicecmd wake` simulates one). With `--key` it skips provisioning,
+`--wake-words okay_nabu,hey_mycroft` sets the active ones, `--only-announce
+--announce url1,url2` plays announcements only.
+
+When updating `api.proto` from aioesphomeapi, run `ProtoSchemaTest`; bump the
+pinned client version with Home Assistant's.
+
+## 4. Emulator
 
 One-time setup (what this repository was developed with):
 
@@ -155,20 +194,20 @@ entities and plausible values; the motion picture was upright with natural
 colours; `light.turn_on` / `turn_off` on the display entity woke and darkened
 the panel, confirmed by its own state.
 
-Voice satellite, checked 2026-11-30 against the `wyoming` Python package
-(1.11.0, the version Home Assistant uses) playing Home Assistant's part
-(`adb forward tcp:10700 tcp:10700`, `pm grant … RECORD_AUDIO`, `--ez voice
-true`, then `--es voicecmd talk` for the button): describe → info with an
-installed satellite, ping → pong, a 1 s announcement → `played` after 1.0 s,
-tap → `run-pipeline` asr→tts and 64 ms chunks of 16 kHz mono, `voice-stopped`
-→ `audio-stop`, a 2 s answer → `played` after 2.1 s. The bubble shows the
-transcript.
-
-On the tablet with the real Home Assistant, 2026-12-01: added as Wyoming
-integration (host and port), `assist_satellite.<name>` with the preferred
-pipeline; `assist_satellite.announce` played on the panel. A second connection
-that only sends `describe` (Home Assistant does this now and then, and
-`wyoming.client` from the build machine) leaves the satellite connection up.
+Voice satellite (ESPHome API), checked 2026-12-09 on the emulator with
+`tools/esphome-check` (aioesphomeapi 46.30.0, the version Home Assistant 2026.12
+pins) playing Home Assistant's part (`adb forward tcp:16053 tcp:6053`, `pm
+grant … RECORD_AUDIO`, `--ez voice true`): a new panel offers provisioning and
+shows only its device info in plaintext; the key set over the all-zero key;
+plaintext then refused; encrypted device info, three wake words offered, two
+set active (Okay Nabu, Hey Mycroft: both models load); the microphone button →
+a pipeline start without wake word and 16 kHz audio until the VAD end; a
+simulated wake word → "Okay Nabu" with 48000 bytes (1.5 s) before it; a 1 s
+streamed answer → "finished" 0.6 s after its last chunk; announcements MP3
+(22 kHz mono), WAV (16 kHz) and FLAC (48 kHz stereo) served from the build
+machine (10.0.2.2) played and finished, a missing URL reported as failed;
+"forget pairing" (`--es voicecmd forget`) → provisionable again, and the
+zeroconf TXT record follows (`api_encryption_supported` ↔ `api_encryption`).
 
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew

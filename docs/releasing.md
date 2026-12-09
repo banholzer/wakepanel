@@ -115,8 +115,9 @@ ads, everything builds from the repository with Gradle.
    - LiteRT (`com.google.ai.edge.litert`, Apache-2.0) comes from Google's Maven
      repository with prebuilt native libraries. If F-Droid does not accept it,
      the `fdroid` flavour has to do without the on-device wake word.
-   - `app/src/main/assets/wake/hey_jarvis.tflite` is a binary model (Apache-2.0,
-     from the ESPHome micro_wake_word models); its source is the model collection.
+   - `app/src/main/assets/wake/*.tflite` (Hey Jarvis, Okay Nabu, Hey Mycroft)
+     are binary models (Apache-2.0, from the ESPHome micro_wake_word models);
+     their source is the model collection.
    - compileSdk 37.2 must be available on the build server.
 2. Open a merge request with `tools/fdroid/de.patrick_banholzer.wakepanel.yml`
    (`AllowedAPKSigningKeys` filled in by `tools/release.sh pin`) as
@@ -190,8 +191,9 @@ builds show the simulator controls there, so it needs a release build.
     Assistant), photos (camera pictures: to the user's MQTT broker or as an
     MJPEG stream on the local network), device info (battery, storage, Wi-Fi,
     IP address to the user's MQTT broker).
-  - Encrypted in transit: no (MQTT can use TLS, the Wyoming and camera streams
-    are plain HTTP/TCP on the local network).
+  - Encrypted in transit: no (MQTT can use TLS, the voice assistant's ESPHome
+    API connection is encrypted with the key Home Assistant sets; the camera
+    streams are plain HTTP on the local network).
   - Users can request deletion: not applicable, the developer stores nothing.
 - **Foreground service types** (declaration plus a short video each):
   - *camera:* "WakePanel is a wall panel display. While the display is off,

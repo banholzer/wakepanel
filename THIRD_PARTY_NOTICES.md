@@ -5,9 +5,9 @@ below come from other projects and keep their own licenses. Libraries pulled
 in as Gradle dependencies (AndroidX, Kotlin, LiteRT, …) carry their licenses
 in their own packages.
 
-## Wake word model "Hey Jarvis"
+## Wake word models "Hey Jarvis", "Okay Nabu", "Hey Mycroft"
 
-`app/src/main/assets/wake/hey_jarvis.tflite` and `hey_jarvis.json`, from the
+`app/src/main/assets/wake/*.tflite` and their `.json` manifests, from the
 [ESPHome micro_wake_word model collection](https://github.com/esphome/micro-wake-word-models)
 (trained with [microWakeWord](https://github.com/kahrendt/microWakeWord) by
 Kevin Ahrendt). Apache License 2.0; its NOTICE is
@@ -20,6 +20,16 @@ Kevin Ahrendt). Apache License 2.0; its NOTICE is
 > third parties. Those names are used only to identify what each model
 > detects. No affiliation with or endorsement by their owners is claimed, and
 > the Apache License grants no rights to any third-party trademark.
+
+## ESPHome API definitions (tests only)
+
+`esphome/src/test/resources/api.proto` is aioesphomeapi's protocol definition
+(Copyright 2018 Otto Winter, MIT License, see `api.proto.LICENSE` next to
+it); the tests check WakePanel's message numbers against it. The app's own
+code in `esphome/` is written from it and does not include it.
+
+`esphome/src/test/resources/noise_nnpsk0_vector.json` is a test vector from
+[cacophony](https://github.com/haskell-cryptography/cacophony) (public domain).
 
 ## Audio frontend
 

@@ -137,6 +137,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":motion"))
+    implementation(project(":esphome"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

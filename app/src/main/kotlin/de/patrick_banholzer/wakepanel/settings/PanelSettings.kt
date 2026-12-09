@@ -93,18 +93,20 @@ data class PanelSettings(
     val streamPort: Int = 8081,
     /** A camera picture to Home Assistant over MQTT on motion. */
     val motionSnapshot: Boolean = false,
-    /** Assist satellite over Wyoming (see voice/VoiceSatellite). */
+    /** Assist satellite over the ESPHome API (see voice/VoiceSatellite). The encryption key is in SecretStore. */
     val voiceEnabled: Boolean = false,
-    val voicePort: Int = 10700,
+    val voicePort: Int = 6053,
     /**
-     * The only address that may use the satellite (IP or host name). Empty: the
-     * first Home Assistant that connects is remembered here (see voice/VoicePeers).
+     * The panel's made-up MAC address (12 hex digits, locally administered):
+     * Home Assistant's id for the voice device. Generated when voice is first switched on.
      */
-    val voiceAllowedHost: String = "",
+    val voiceMac: String = "",
     /** The microphone button on the panel. */
     val voiceButton: Boolean = true,
-    /** Listen for "Hey Jarvis" on the panel (microphone always open). */
+    /** Listen for wake words on the panel (microphone always open). */
     val wakeWord: Boolean = false,
+    /** The wake words listened for (ids of voice/wake models); Home Assistant chooses them. */
+    val activeWakeWords: List<String> = listOf("hey_jarvis"),
     /** Answers and announcements sound tinny, as over a telephone (voice/RadioVoice). */
     val radioVoice: Boolean = false,
 ) {

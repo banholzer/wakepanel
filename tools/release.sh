@@ -119,7 +119,7 @@ build() {
   [[ -z "$(git status --porcelain)" ]] || die "uncommitted changes: a release builds the tagged commit only"
   dir="$(dist_dir "$version")"
   url="$(release_update_url)"
-  ./gradlew -q :motion:test :app:testGithubDebugUnitTest \
+  ./gradlew -q :motion:test :esphome:test :app:testGithubDebugUnitTest \
     :app:lintGithubRelease :app:lintFdroidRelease :app:lintPlayRelease \
     :app:assembleGithubRelease :app:assembleFdroidRelease :app:bundlePlayRelease \
     ${url:+-Pwakepanel.updateUrl="$url"}

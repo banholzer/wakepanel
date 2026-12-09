@@ -128,6 +128,8 @@ class SettingsActions(
     val setMqttPassword: (String?) -> Unit,
     val newStreamPassword: () -> Unit,
     val requestMic: () -> Unit,
+    /** Forgets the voice encryption key: Home Assistant must add the panel again. */
+    val forgetVoicePairing: () -> Unit,
 )
 
 /** The settings, grouped by what someone wants to do; each tab fits a landscape tablet. */
@@ -581,26 +583,28 @@ private fun VoiceAssistant(s: PanelSettings, status: SettingsStatus, actions: Se
     SwitchRow(stringResource(R.string.radio_voice), stringResource(R.string.radio_voice_hint), s.radioVoice) { v ->
         up { it.copy(radioVoice = v) }
     }
-    TextSetting(s.voicePort.toString(), R.string.voice_port, "10700", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
+    TextSetting(s.voicePort.toString(), R.string.voice_port, "6053", KeyboardType.Number, valid = { it.toIntOrNull() in 1024..65535 }) { v ->
         up { it.copy(voicePort = v.toInt()) }
     }
-    TextSetting(
-        s.voiceAllowedHost, R.string.voice_host, "192.168.1.20", KeyboardType.Uri, allowEmpty = true,
-        valid = { it.trim().none(Char::isWhitespace) },
-    ) { v -> up { it.copy(voiceAllowedHost = v.trim()) } }
-    Hint(stringResource(R.string.voice_host_hint))
+    val green = Color(0xFF6FCF97)
     Text(
         stringResource(
-            when (status.voice.phase) {
-                VoicePhase.OFFLINE -> R.string.voice_status_offline
-                VoicePhase.PAUSED -> R.string.voice_status_paused
-                else -> R.string.voice_status_connected
+            when {
+                status.voice.phase != VoicePhase.OFFLINE -> R.string.voice_status_connected
+                status.voice.paired -> R.string.voice_status_offline
+                else -> R.string.voice_status_unpaired
             },
         ),
-        color = if (status.voice.phase == VoicePhase.OFFLINE) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF6FCF97),
+        color = if (status.voice.phase == VoicePhase.OFFLINE) MaterialTheme.colorScheme.onSurfaceVariant else green,
     )
-    status.voice.wakeWord?.let { Text(stringResource(R.string.voice_status_wake, it), color = Color(0xFF6FCF97)) }
+    if (status.voice.wakeWords.isNotEmpty()) {
+        Text(stringResource(R.string.voice_status_wake, status.voice.wakeWords.joinToString(" · ")), color = green)
+    }
     Mono("${status.ipAddress ?: "<tablet>"}:${s.voicePort}")
+    if (status.voice.paired) {
+        Hint(stringResource(R.string.voice_paired_hint))
+        OutlinedButton(onClick = actions.forgetVoicePairing) { Text(stringResource(R.string.voice_forget_pairing)) }
+    }
 }
 
 @Composable

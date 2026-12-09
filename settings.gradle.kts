@@ -18,4 +18,5 @@ dependencyResolutionManagement {
 rootProject.name = "wakepanel"
 
 include(":motion")
+include(":esphome")
 include(":app")

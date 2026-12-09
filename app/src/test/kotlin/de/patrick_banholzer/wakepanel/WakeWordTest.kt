@@ -3,7 +3,9 @@
 
 package de.patrick_banholzer.wakepanel
 
-import de.patrick_banholzer.wakepanel.voice.WyomingCodec
+import de.patrick_banholzer.wakepanel.voice.PrerollBuffer
+import de.patrick_banholzer.wakepanel.voice.VoiceIdentity
+import de.patrick_banholzer.wakepanel.voice.VoiceSatellite
 import de.patrick_banholzer.wakepanel.voice.wake.MicroFrontend
 import de.patrick_banholzer.wakepanel.voice.wake.WakeDecision
 import de.patrick_banholzer.wakepanel.voice.wake.WakeWordSpec
@@ -65,15 +67,33 @@ class WakeWordTest {
     }
 
     @Test
-    fun infoNamesTheWakeWordWhenItIsOn() {
-        val spec = WakeWordSpec("hey_jarvis", "Hey Jarvis", listOf("en"), "Kevin Ahrendt", "https://example.org", 0.97f, 5, "wake/hey_jarvis.tflite")
-        val on = org.json.JSONObject(de.patrick_banholzer.wakepanel.integration.Json.write(WyomingCodec.info("Panel", "1", spec)))
-        val model = on.getJSONArray("wake").getJSONObject(0).getJSONArray("models").getJSONObject(0)
-        assertEquals("hey_jarvis", model.getString("name"))
-        assertEquals("Hey Jarvis", model.getString("phrase"))
-        assertEquals("hey_jarvis", on.getJSONObject("satellite").getJSONArray("active_wake_words").getString(0))
-        val off = org.json.JSONObject(de.patrick_banholzer.wakepanel.integration.Json.write(WyomingCodec.info("Panel", "1")))
-        assertEquals(0, off.getJSONArray("wake").length())
-        assertEquals(0, off.getJSONObject("satellite").getInt("max_active_wake_words"))
+    fun prerollKeepsTheLastSamplesOldestFirst() {
+        val b = PrerollBuffer(4)
+        assertEquals(0, b.bytes().size)
+        b.add(shortArrayOf(1, 2, 3), 3)
+        b.add(shortArrayOf(4, 5, 6, 7), 3) // only n samples count
+        val bytes = b.bytes()
+        assertEquals(8, bytes.size)
+        assertEquals(listOf(3, 4, 5, 6), (0 until 4).map { bytes[2 * it].toInt() })
+        b.clear()
+        assertEquals(0, b.bytes().size)
+    }
+
+    @Test
+    fun madeUpMacIsLocallyAdministeredUnicast() {
+        repeat(50) {
+            val mac = VoiceIdentity.newMac()
+            assertEquals(12, mac.length)
+            val first = mac.substring(0, 2).toInt(16)
+            assertEquals(2, first and 3)
+        }
+    }
+
+    @Test
+    fun everyOfferedWakeWordHasAModel() {
+        for (id in VoiceSatellite.WAKE_WORDS) {
+            assertTrue(id, java.io.File("src/main/assets/wake/$id.json").exists())
+            assertTrue(id, java.io.File("src/main/assets/wake/$id.tflite").exists())
+        }
     }
 }

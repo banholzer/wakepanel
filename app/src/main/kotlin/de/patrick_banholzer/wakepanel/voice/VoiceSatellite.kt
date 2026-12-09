@@ -15,14 +15,19 @@ import android.net.nsd.NsdServiceInfo
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import de.patrick_banholzer.wakepanel.esphome.ApiServer
+import de.patrick_banholzer.wakepanel.esphome.DeviceIdentity
+import de.patrick_banholzer.wakepanel.esphome.KeyStore
+import de.patrick_banholzer.wakepanel.esphome.VoiceEvent
+import de.patrick_banholzer.wakepanel.esphome.VoiceListener
+import de.patrick_banholzer.wakepanel.esphome.WakeDetection
+import de.patrick_banholzer.wakepanel.esphome.WakeWordOption
 import de.patrick_banholzer.wakepanel.voice.wake.MicroFrontend
 import de.patrick_banholzer.wakepanel.voice.wake.WakeWordDetector
 import de.patrick_banholzer.wakepanel.voice.wake.WakeWordSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,21 +35,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.coroutineContext
-import java.io.BufferedInputStream
-import java.io.IOException
-import java.io.OutputStream
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
+import kotlin.coroutines.resume
 
 enum class VoicePhase {
-    /** No Home Assistant connection. */
+    /** No Home Assistant connection (or not paired yet). */
     OFFLINE,
-
-    /** Home Assistant muted the satellite. */
-    PAUSED,
     READY,
     LISTENING,
     THINKING,
@@ -57,8 +54,10 @@ data class VoiceUi(
     val heard: String? = null,
     val answer: String? = null,
     val error: String? = null,
-    /** The wake word the panel listens for right now, if any. */
-    val wakeWord: String? = null,
+    /** The wake words the panel listens for right now (phrases). */
+    val wakeWords: List<String> = emptyList(),
+    /** Home Assistant set the encryption key: only it may use the satellite. */
+    val paired: Boolean = false,
 )
 
 /** The running satellite, if voice is on; the panel's button talks to it. */
@@ -77,46 +76,62 @@ object Voice {
 }
 
 /**
- * The panel as an Assist satellite over the Wyoming protocol: Home Assistant
- * finds it on the network (zeroconf `_wyoming._tcp`), connects, and runs its
- * Assist pipeline on what the microphone hears after a tap. Answers and
- * announcements play on the panel's speaker.
+ * The panel as an Assist satellite over the ESPHome native API: Home Assistant
+ * finds it on the network (zeroconf `_esphomelib._tcp`), adds it as an ESPHome
+ * device, sets an encryption key, and runs its Assist pipeline on what the
+ * microphone hears after a tap or a wake word. Answers stream back as PCM;
+ * announcements arrive as URLs the panel downloads. Both play on the panel's
+ * speaker.
  *
- * With the wake word on, the microphone stays open and a microWakeWord model
- * listens on the panel itself; only after the wake word does audio go to Home
- * Assistant. Home Assistant decides when the speaker stopped (voice-stopped),
- * with a time limit here as a backstop.
+ * With the wake word on, the microphone stays open and microWakeWord models
+ * listen on the panel itself (the ones Home Assistant chose, up to two). The
+ * last 1.5 s are kept: when Home Assistant asks for it, they go along, so it
+ * can check the wake word once more (next-generation voice) before it
+ * listens. Otherwise only audio after the wake word leaves the panel.
  */
 class VoiceSatellite(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val port: Int,
-    private val serviceName: String,
-    private val satelliteName: String,
-    private val version: String,
-    /** The Home Assistant host from the settings; empty: pair with the first (see [VoicePeers]). */
-    allowedHost: String,
-    /** Called with the address paired with, to be written to the settings. */
-    private val onPaired: (String) -> Unit,
+    port: Int,
+    identity: DeviceIdentity,
+    private val keyStore: KeyStore,
+    /** The wake words Home Assistant chose; saved in the settings. */
+    activeWakeWords: List<String>,
+    private val saveActiveWakeWords: (List<String>) -> Unit,
     /** Keeps the panel awake while a conversation runs. */
     private val onActivity: () -> Unit,
-    private val log: (String) -> Unit,
-) {
-    private var server: ServerSocket? = null
-    private var acceptJob: Job? = null
+    private val logger: (String) -> Unit,
+) : VoiceListener {
+    private val specs: List<WakeWordSpec> = WAKE_WORDS.mapNotNull { id ->
+        runCatching { WakeWordSpec.load(context, id) }.onFailure { log("voice: wake word $id unavailable (${it.message})") }.getOrNull()
+    }
 
     @Volatile
-    private var connection: Connection? = null
+    private var active: List<String> = activeWakeWords.filter { id -> specs.any { it.id == id } }
+
+    private val serviceName = identity.name
+    private val server = ApiServer(
+        scope = scope,
+        port = port,
+        identity = identity,
+        keyStore = keyStore,
+        wakeWords = specs.map { WakeWordOption(it.id, it.phrase, it.languages) },
+        activeWakeWords = { active },
+        listener = this,
+    )
 
     @Volatile
-    private var paused = true
+    private var client = false
+
+    @Volatile
+    private var wakeWordAudio = false
 
     /** The recording loop: runs while streaming to Home Assistant or listening for the wake word. */
     private var micJob: Job? = null
 
-    /** Where microphone audio goes right now (a running pipeline), if anywhere. */
+    /** Microphone audio goes to Home Assistant right now. */
     @Volatile
-    private var streamTo: Connection? = null
+    private var streaming = false
 
     @Volatile
     private var streamStarted = 0L
@@ -124,74 +139,40 @@ class VoiceSatellite(
     @Volatile
     private var wakeEnabled = false
 
-    /** Set when the wake word model must forget what it heard (after a conversation). */
+    /** Set when the wake word models must forget what they heard (after a conversation). */
     @Volatile
     private var wakeResetPending = false
     private var wakeFailed = false
-    private val wakeSpec: WakeWordSpec? by lazy { runCatching { WakeWordSpec.load(context) }.getOrNull() }
-    private var detector: WakeWordDetector? = null
+    private val detectors = HashMap<String, WakeWordDetector>()
     private val frontend = MicroFrontend()
+    private val preroll = PrerollBuffer(PREROLL_SAMPLES)
     private val player = PcmPlayer(scope)
     private var nsdListener: NsdManager.RegistrationListener? = null
+    private var advertisedPort = port
 
-    /** Who may connect: the settings' value, or the address paired with since. */
+    /** The conversation this one continues (Home Assistant asked a question), and whether to listen again. */
     @Volatile
-    private var allowedHost = allowedHost.trim()
+    private var conversationId: String? = null
 
-    /** The settings' value last seen, so a pairing is not undone before it is saved. */
-    private var settingsHost = allowedHost.trim()
-
-    /** Logged once per address, not at every attempt. */
     @Volatile
-    private var lastRefused: String? = null
+    private var continueConversation = false
 
-    /** Messages go out in order through one writer, from any thread (also the button's). */
-    private class Connection(val socket: Socket, val out: OutputStream) {
-        val peer: InetAddress = VoicePeers.normalize(socket.inetAddress)
+    /** The pipeline ended / the answer finished playing: both, then the conversation is over. */
+    @Volatile
+    private var runEnded = true
 
-        val outgoing = Channel<ByteArray>(Channel.UNLIMITED)
+    @Volatile
+    private var answerPlaying = false
 
-        fun send(bytes: ByteArray) {
-            outgoing.trySend(bytes)
-        }
-
-        suspend fun writeLoop() {
-            try {
-                for (bytes in outgoing) {
-                    out.write(bytes)
-                    out.flush()
-                }
-            } catch (e: IOException) {
-                runCatching { socket.close() }
-            }
-        }
-    }
+    private var announceJob: Job? = null
 
     fun start() {
-        val socket = ServerSocket().apply {
-            reuseAddress = true
-            bind(InetSocketAddress(port))
-        }
-        server = socket
+        server.start()
+        advertisedPort = server.boundPort
         Voice.satellite = this
         Voice.reset()
-        acceptJob = scope.launch(Dispatchers.IO) {
-            while (isActive) {
-                val client = try {
-                    socket.accept()
-                } catch (e: IOException) {
-                    break
-                }
-                // Home Assistant also opens short connections that only ask for `describe`
-                // (discovery, info refresh): every connection is served, and only the one that
-                // sends run-satellite becomes the satellite's.
-                val c = Connection(client, client.getOutputStream())
-                Log.d(TAG, "connection from ${c.peer.hostAddress}")
-                launch {
-                    if (VoicePeers.allowed(c.peer, allowedHost)) serve(c) else refuse(c)
-                }
-            }
-        }
+        Voice.update { it.copy(paired = server.hasKey) }
+        if (!server.hasKey) log("voice: not paired yet; add the panel in Home Assistant (ESPHome)")
         advertise()
         keepAwakeWhileBusy()
     }
@@ -199,77 +180,41 @@ class VoiceSatellite(
     fun stop() {
         val loop = micJob
         wakeEnabled = false
-        stopMic(sendStop = false)
+        streaming = false
+        announceJob?.cancel()
         player.abort()
-        runCatching { connection?.socket?.close() }
-        runCatching { server?.close() }
-        acceptJob?.cancel()
-        nsdListener?.let { runCatching { context.getSystemService(NsdManager::class.java).unregisterService(it) } }
-        nsdListener = null
+        server.stop()
+        unadvertise()
         if (Voice.satellite === this) Voice.satellite = null
         Voice.reset()
         scope.launch(Dispatchers.IO) {
             loop?.join()
-            detector?.close()
-            detector = null
-        }
-    }
-
-    /**
-     * The Home Assistant host from the settings changed (entered, or cleared to pair
-     * anew). A connection from another address is closed.
-     */
-    fun setAllowedHost(host: String) {
-        val h = host.trim()
-        synchronized(this) {
-            if (h == settingsHost) return
-            settingsHost = h
-            allowedHost = h
-        }
-        scope.launch(Dispatchers.IO) {
-            val c = connection ?: return@launch
-            if (!VoicePeers.allowed(c.peer, h)) runCatching { c.socket.close() }
-        }
-    }
-
-    /**
-     * Whether [c] may become the satellite's connection. Without a host in the
-     * settings, the first connection to ask pairs the panel with its address.
-     */
-    private fun claim(c: Connection): Boolean {
-        val address = c.peer.hostAddress ?: return false
-        // Pairs only while unpaired; afterwards the pairing (or the settings) decides.
-        val pairedNow = synchronized(this) {
-            if (allowedHost.isEmpty()) {
-                allowedHost = address
-                true
-            } else {
-                false
+            synchronized(detectors) {
+                detectors.values.forEach { it.close() }
+                detectors.clear()
             }
         }
-        // A host name may need a lookup: not while holding the lock the microphone uses.
-        if (!pairedNow) return VoicePeers.allowed(c.peer, allowedHost)
-        log("voice: paired with Home Assistant at $address; other addresses are refused")
-        onPaired(address)
-        return true
     }
 
-    private fun refuse(c: Connection) {
-        val from = c.peer.hostAddress ?: "?"
-        Log.w(TAG, "refused connection from $from")
-        if (lastRefused != from) {
-            lastRefused = from
-            log("voice: refused connection from $from (only $allowedHost may connect)")
-        }
-        runCatching { c.socket.close() }
+    /** The settings' "forget the pairing": Home Assistant must add the panel again. */
+    fun forgetKey() {
+        server.forgetKey()
     }
 
-    /** Listen for the wake word on the panel (microphone stays open) or not. */
+    /** Listen for the wake words on the panel (microphone stays open) or not. */
     fun setWakeWord(on: Boolean) {
         if (wakeEnabled == on) return
         wakeEnabled = on
         wakeResetPending = true
-        Voice.update { it.copy(wakeWord = null) }
+        updateMic()
+    }
+
+    /** The wake words from the settings (Home Assistant's choice, saved there; or set for a test). */
+    fun setActiveWakeWords(ids: List<String>) {
+        val valid = ids.filter { id -> specs.any { it.id == id } }
+        if (valid == active) return
+        active = valid
+        wakeResetPending = true
         updateMic()
     }
 
@@ -280,123 +225,203 @@ class VoiceSatellite(
 
     /** The panel's button: start listening, or stop early. */
     fun talk() {
-        val c = connection
         when {
-            c == null -> Voice.update { VoiceUi(VoicePhase.OFFLINE, error = "offline") }
-            paused -> Voice.update { it.copy(error = "paused") }
-            streamTo != null -> stopMic(sendStop = true)
-            !hasMicPermission() -> Voice.update { it.copy(error = "microphone") }
-            else -> startStream(c, wakeWord = null)
-        }
-    }
-
-    /** Starts a pipeline on Home Assistant and sends it what the microphone hears. */
-    private fun startStream(c: Connection, wakeWord: String?) {
-        player.abort()
-        if (wakeWord != null) send(c, "detection", mapOf("name" to wakeWord, "timestamp" to 0))
-        send(c, "run-pipeline", mapOf("start_stage" to "asr", "end_stage" to "tts", "restart_on_end" to false))
-        streamStarted = SystemClock.elapsedRealtime()
-        streamTo = c
-        onActivity()
-        Voice.update { VoiceUi(VoicePhase.LISTENING, wakeWord = it.wakeWord) }
-        updateMic()
-    }
-
-    private suspend fun serve(c: Connection) = coroutineScope {
-        val writer = launch(Dispatchers.IO) { c.writeLoop() }
-        try {
-            val input = BufferedInputStream(c.socket.getInputStream())
-            while (true) handle(c, WyomingCodec.read(input))
-        } catch (e: IOException) {
-            // closed by Home Assistant, by a newer connection, or by stop()
-        } finally {
-            if (connection === c) {
-                connection = null
-                paused = true
-                stopMic(sendStop = false)
-                player.abort()
-                Voice.update { VoiceUi(VoicePhase.OFFLINE) }
-                log("voice: Home Assistant disconnected")
-            }
-            runCatching { c.socket.close() }
-            c.outgoing.close()
-            writer.cancel()
-        }
-    }
-
-    private fun handle(c: Connection, e: WyomingEvent) {
-        if (e.type != "ping" && e.type != "audio-chunk") Log.d(TAG, "<- $e")
-        when (e.type) {
-            "describe" -> send(c, "info", WyomingCodec.info(satelliteName, version, wakeSpec?.takeIf { wakeEnabled && !wakeFailed }))
-            "ping" -> send(c, "pong", mapOf("text" to e.data.optString("text", "").ifEmpty { null }))
-            "run-satellite" -> Unit // handled below
-            else -> if (connection !== c) return // pipeline and audio belong to the satellite connection
-        }
-        when (e.type) {
-            "run-satellite" -> {
-                // A connection from before the pairing, from another address.
-                if (!claim(c)) return refuse(c)
-                val previous = connection
-                if (previous !== c) {
-                    // Home Assistant reconnected: the newer satellite connection wins.
-                    connection = c
-                    previous?.let { stopMic(sendStop = false); runCatching { it.socket.close() } }
-                    log("voice: Home Assistant connected from ${c.socket.inetAddress.hostAddress}")
-                }
-                paused = false
-                Voice.update { if (it.phase == VoicePhase.OFFLINE || it.phase == VoicePhase.PAUSED) VoiceUi(VoicePhase.READY) else it }
-                updateMic()
-            }
-            "pause-satellite" -> {
-                paused = true
-                stopMic(sendStop = false)
-                Voice.update { VoiceUi(VoicePhase.PAUSED) }
-            }
-            "voice-stopped" -> {
-                stopMic(sendStop = true)
+            !client -> Voice.update { it.copy(phase = VoicePhase.OFFLINE, error = "offline") }
+            streaming -> {
+                stopStreaming(sendEnd = true)
                 Voice.update { it.copy(phase = VoicePhase.THINKING) }
             }
-            "transcript" -> {
-                stopMic(sendStop = true)
-                Voice.update { it.copy(phase = VoicePhase.THINKING, heard = e.data.optString("text")) }
-            }
-            "synthesize" -> Voice.update { it.copy(answer = e.data.optString("text")) }
-            "audio-start" -> {
-                player.begin(e.data.optInt("rate", 22050), e.data.optInt("width", 2), e.data.optInt("channels", 1))
-                Voice.update { it.copy(phase = VoicePhase.SPEAKING) }
-            }
-            "audio-chunk" -> e.payload?.let { player.write(it) }
-            "audio-stop" -> player.end {
-                send(c, "played")
-                Voice.update { it.copy(phase = if (paused) VoicePhase.PAUSED else VoicePhase.READY) }
-            }
-            "error" -> {
-                stopMic(sendStop = false)
-                val text = e.data.optString("text").ifEmpty { e.data.optString("code") }
-                log("voice: error from Home Assistant: $text")
-                Voice.update { it.copy(phase = VoicePhase.READY, error = text) }
-            }
-            else -> Unit // detect, transcribe, voice-started, timers: nothing to do yet
+            !hasMicPermission() -> Voice.update { it.copy(error = "microphone") }
+            else -> startConversation(wake = null, pcm = null)
         }
     }
 
-    private fun send(c: Connection, type: String, data: Map<String, Any?> = emptyMap(), payload: ByteArray? = null) {
-        c.send(WyomingCodec.encode(type, data, payload))
+    /**
+     * Starts a pipeline on Home Assistant and sends it what the microphone hears:
+     * after a wake word [pcm] holds the audio from before it, when Home Assistant wants it.
+     */
+    private fun startConversation(wake: WakeDetection?, pcm: ByteArray?) {
+        player.abort()
+        announceJob?.cancel()
+        runEnded = false
+        answerPlaying = false
+        continueConversation = false
+        if (!server.startConversation(wake, conversationId)) {
+            Voice.update { it.copy(phase = VoicePhase.OFFLINE, error = "offline") }
+            return
+        }
+        // Without waiting for the answer, as ESPHome: the microphone runs on meanwhile.
+        pcm?.let { bytes ->
+            var i = 0
+            while (i < bytes.size) {
+                val n = minOf(CHUNK_SAMPLES * 2, bytes.size - i)
+                server.sendAudio(bytes.copyOfRange(i, i + n))
+                i += n
+            }
+        }
+        streamStarted = SystemClock.elapsedRealtime()
+        streaming = true
+        onActivity()
+        Voice.update { it.copy(phase = VoicePhase.LISTENING, heard = null, answer = null, error = null) }
+        updateMic()
     }
 
     /** Ends the stream to Home Assistant (and, if nothing else needs it, the microphone). */
-    private fun stopMic(sendStop: Boolean) {
-        val c = streamTo
-        streamTo = null
-        if (c != null) {
-            wakeResetPending = true
-            if (sendStop) send(c, "audio-stop", mapOf("timestamp" to 0))
+    private fun stopStreaming(sendEnd: Boolean) {
+        if (!streaming) return
+        streaming = false
+        wakeResetPending = true
+        if (sendEnd) server.endAudio()
+        updateMic()
+    }
+
+    // --- from Home Assistant (connection threads) ---
+
+    override fun onVoiceClient(present: Boolean, wakeWordAudio: Boolean) {
+        client = present
+        this.wakeWordAudio = wakeWordAudio
+        if (present) {
+            log("voice: Home Assistant connected" + if (wakeWordAudio) " (checks the wake word)" else "")
+            Voice.update { if (it.phase == VoicePhase.OFFLINE) it.copy(phase = VoicePhase.READY, error = null) else it }
+        } else {
+            log("voice: Home Assistant disconnected")
+            stopStreaming(sendEnd = false)
+            player.abort()
+            announceJob?.cancel()
+            conversationId = null
+            Voice.update { it.copy(phase = VoicePhase.OFFLINE, heard = null, answer = null) }
         }
         updateMic()
     }
 
-    private fun wantMic() =
-        streamTo != null || (wakeEnabled && !wakeFailed && connection != null && !paused && hasMicPermission())
+    override fun onPipelineStarted(error: Boolean) {
+        if (!error) return
+        stopStreaming(sendEnd = false)
+        log("voice: Home Assistant could not start the pipeline")
+        Voice.update { it.copy(phase = VoicePhase.READY, error = "pipeline") }
+    }
+
+    override fun onEvent(event: VoiceEvent, data: Map<String, String>) {
+        Log.d(TAG, "<- $event $data")
+        when (event) {
+            VoiceEvent.STT_VAD_END -> {
+                stopStreaming(sendEnd = true)
+                Voice.update { it.copy(phase = VoicePhase.THINKING) }
+            }
+            VoiceEvent.STT_END -> {
+                stopStreaming(sendEnd = true)
+                Voice.update { it.copy(phase = VoicePhase.THINKING, heard = data["text"]) }
+            }
+            VoiceEvent.INTENT_END -> {
+                conversationId = data["conversation_id"]?.ifEmpty { null }
+                continueConversation = data["continue_conversation"] == "1"
+                data["speech"]?.takeIf { it.isNotBlank() }?.let { s -> Voice.update { it.copy(answer = s) } }
+            }
+            VoiceEvent.TTS_START -> data["text"]?.takeIf { it.isNotBlank() }?.let { s -> Voice.update { it.copy(answer = s) } }
+            VoiceEvent.TTS_STREAM_START -> {
+                answerPlaying = true
+                player.begin(RATE, 2, 1) // Home Assistant streams 16 kHz 16-bit mono
+                Voice.update { it.copy(phase = VoicePhase.SPEAKING) }
+            }
+            VoiceEvent.TTS_STREAM_END -> player.end {
+                server.announceFinished(true)
+                answerPlaying = false
+                conversationOver()
+            }
+            VoiceEvent.RUN_END -> {
+                stopStreaming(sendEnd = false)
+                runEnded = true
+                conversationOver()
+            }
+            VoiceEvent.WAKE_WORD_REJECTED -> {
+                // Home Assistant's second opinion: it was not the wake word.
+                stopStreaming(sendEnd = false)
+                log("voice: Home Assistant did not confirm the wake word")
+                Voice.update { it.copy(phase = VoicePhase.READY, error = null) }
+            }
+            VoiceEvent.ERROR -> {
+                stopStreaming(sendEnd = false)
+                continueConversation = false
+                val text = data["message"]?.ifEmpty { null } ?: data["code"] ?: "?"
+                log("voice: error from Home Assistant: ${data["code"]}: $text")
+                Voice.update { it.copy(phase = VoicePhase.READY, error = text) }
+            }
+            else -> Unit // run start, STT/intent/TTS start, VAD start, TTS URL (the answer comes as a stream)
+        }
+    }
+
+    /** After the pipeline and its spoken answer: listen again if Home Assistant asked a question. */
+    private fun conversationOver() {
+        if (!runEnded || answerPlaying) return
+        if (continueConversation && client && hasMicPermission()) {
+            continueConversation = false
+            startConversation(wake = null, pcm = null)
+            return
+        }
+        conversationId = null
+        Voice.update { if (it.phase == VoicePhase.OFFLINE) it else it.copy(phase = VoicePhase.READY) }
+    }
+
+    override fun onAudio(pcm: ByteArray) = player.write(pcm)
+
+    override fun onAnnounce(mediaUrl: String, text: String, preannounceUrl: String, startConversation: Boolean) {
+        stopStreaming(sendEnd = false)
+        player.abort()
+        announceJob?.cancel()
+        onActivity()
+        Voice.update { it.copy(phase = VoicePhase.SPEAKING, heard = null, answer = text.ifBlank { null }, error = null) }
+        announceJob = scope.launch(Dispatchers.IO) {
+            val ok = try {
+                if (preannounceUrl.isNotEmpty()) play(preannounceUrl)
+                play(mediaUrl)
+                true
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log("voice: announcement failed (${e.message})")
+                false
+            }
+            server.announceFinished(ok)
+            if (startConversation && ok && client) {
+                startConversation(wake = null, pcm = null)
+            } else {
+                Voice.update { if (it.phase == VoicePhase.SPEAKING) it.copy(phase = VoicePhase.READY) else it }
+            }
+        }
+    }
+
+    /** Downloads, decodes and plays [url]; returns once the last sample was heard. */
+    private suspend fun play(url: String) {
+        MediaDecoder.decode(url, begin = { rate, channels -> player.begin(rate, 2, channels) }, write = player::write)
+        suspendCancellableCoroutine { cont ->
+            player.end { if (cont.isActive) cont.resume(Unit) }
+            cont.invokeOnCancellation { player.abort() }
+        }
+    }
+
+    override fun onActiveWakeWords(ids: List<String>) {
+        active = ids
+        wakeResetPending = true
+        log("voice: wake words from Home Assistant: ${ids.ifEmpty { listOf("none") }.joinToString()}")
+        saveActiveWakeWords(ids)
+        updateMic()
+    }
+
+    override fun onKeyChanged(hasKey: Boolean) {
+        Voice.update { it.copy(paired = hasKey) }
+        // Home Assistant reads "api_encryption" from the announcement.
+        scope.launch(Dispatchers.Main) {
+            unadvertise()
+            advertise()
+        }
+    }
+
+    override fun log(message: String) = logger(message)
+
+    // --- microphone ---
+
+    private fun listening() = wakeEnabled && !wakeFailed && client && active.isNotEmpty() && hasMicPermission()
+
+    private fun wantMic() = streaming || listening()
 
     /** Starts or ends the recording loop to match what is wanted. */
     private fun updateMic() = synchronized(this) {
@@ -408,8 +433,8 @@ class VoiceSatellite(
             micJob?.cancel()
             micJob = null
         }
-        val listening = wakeEnabled && !wakeFailed && want
-        Voice.update { it.copy(wakeWord = if (listening) wakeSpec?.phrase else null) }
+        val phrases = if (listening()) specs.filter { it.id in active }.map { it.phrase } else emptyList()
+        Voice.update { it.copy(wakeWords = phrases) }
     }
 
     @SuppressLint("MissingPermission") // wantMic() checks it
@@ -423,33 +448,26 @@ class VoiceSatellite(
         try {
             if (record.state != AudioRecord.STATE_INITIALIZED) {
                 log("voice: microphone unavailable")
-                Voice.update { it.copy(phase = if (connection == null) VoicePhase.OFFLINE else VoicePhase.READY, error = "microphone") }
-                streamTo?.let { send(it, "audio-stop", mapOf("timestamp" to 0)) }
-                streamTo = null
+                if (streaming) server.endAudio()
+                streaming = false
                 wakeFailed = true
+                Voice.update { it.copy(phase = if (client) VoicePhase.READY else VoicePhase.OFFLINE, error = "microphone") }
                 return
             }
             record.startRecording()
             val samples = ShortArray(CHUNK_SAMPLES)
-            var streaming: Connection? = null
-            var timestampMs = 0L
             while (coroutineContext.isActive) {
                 val n = record.read(samples, 0, samples.size)
                 if (n <= 0) continue
-                val target = streamTo
-                if (target !== streaming) {
-                    streaming = target
-                    timestampMs = 0
-                }
-                if (target != null) {
+                if (streaming) {
                     if (SystemClock.elapsedRealtime() - streamStarted > MAX_LISTEN_MS) {
-                        stopMic(sendStop = true)
+                        stopStreaming(sendEnd = true)
                         Voice.update { it.copy(phase = VoicePhase.THINKING) }
                         continue
                     }
-                    send(target, "audio-chunk", WyomingCodec.audioFormat(RATE, 2, 1, timestampMs), toBytes(samples, n))
-                    timestampMs += n * 1000L / RATE
-                } else if (wakeEnabled) {
+                    server.sendAudio(toBytes(samples, n))
+                } else if (listening()) {
+                    preroll.add(samples, n)
                     listenForWakeWord(samples, n)
                 }
                 if (!wantMic()) break
@@ -464,46 +482,70 @@ class VoiceSatellite(
     }
 
     private fun listenForWakeWord(samples: ShortArray, n: Int) {
-        val d = detector ?: loadDetector() ?: return
-        if (Voice.ui.value.phase == VoicePhase.SPEAKING) {
+        val phase = Voice.ui.value.phase
+        if (phase == VoicePhase.SPEAKING || phase == VoicePhase.THINKING) {
             // The panel's own answer or announcement must not wake it (it may say "Jarvis").
             wakeResetPending = true
             return
         }
+        val models = detectorsFor(active)
+        if (models.isEmpty()) return
         if (wakeResetPending) {
             wakeResetPending = false
-            d.reset()
+            models.forEach { it.reset() }
             frontend.reset()
+            preroll.clear()
         }
-        var heard = false
+        var heard: WakeWordDetector? = null
         var offset = 0
         while (offset < n) {
             offset += frontend.process(samples, offset, n - offset) { features ->
-                if (d.feed(features) != null && d.detected) heard = true
+                for (d in models) if (d.feed(features) != null && d.detected && heard == null) heard = d
             }
         }
-        if (!heard) return
-        val c = connection
-        if (c == null || paused) return
+        val d = heard ?: return
+        if (!client) return
+        val audio = if (wakeWordAudio) preroll.bytes() else null
         log("voice: wake word \"${d.spec.phrase}\" (probability ${"%.2f".format(d.lastProbability)})")
-        startStream(c, wakeWord = d.spec.id)
+        wakeResetPending = true
+        startConversation(
+            WakeDetection(d.spec.id, d.spec.phrase, d.lastProbability, d.spec.cutoff, audio?.size ?: 0),
+            audio,
+        )
     }
 
-    private fun loadDetector(): WakeWordDetector? {
-        if (wakeFailed) return null
-        val spec = wakeSpec
-        val d = try {
-            if (spec == null) error("no model")
-            WakeWordDetector(context, spec)
-        } catch (t: Throwable) { // also a missing native library
-            wakeFailed = true
-            log("voice: wake word unavailable (${t.message})")
-            Voice.update { it.copy(wakeWord = null) }
-            return null
+    /**
+     * For adb tests (debug builds): acts as if the first active wake word had just been
+     * heard, with the audio before it as for a real one. False when the panel is not
+     * listening for wake words.
+     */
+    fun simulateWakeWord(): Boolean {
+        if (!listening() || streaming) return false
+        val spec = specs.firstOrNull { it.id in active } ?: return false
+        val audio = if (wakeWordAudio) preroll.bytes() else null
+        log("voice: wake word \"${spec.phrase}\" (simulated)")
+        wakeResetPending = true
+        startConversation(WakeDetection(spec.id, spec.phrase, 1f, spec.cutoff, audio?.size ?: 0), audio)
+        return true
+    }
+
+    /** The models for [ids], loaded on first use; a model that fails is left out. */
+    private fun detectorsFor(ids: List<String>): List<WakeWordDetector> = synchronized(detectors) {
+        ids.mapNotNull { id ->
+            detectors[id] ?: run {
+                val spec = specs.firstOrNull { it.id == id } ?: return@mapNotNull null
+                try {
+                    WakeWordDetector(context, spec).also {
+                        detectors[id] = it
+                        log("voice: listening for \"${spec.phrase}\"")
+                    }
+                } catch (t: Throwable) { // also a missing native library
+                    wakeFailed = true
+                    log("voice: wake word unavailable (${t.message})")
+                    null
+                }
+            }
         }
-        detector = d
-        log("voice: listening for \"${d.spec.phrase}\"")
-        return d
     }
 
     private fun toBytes(samples: ShortArray, n: Int): ByteArray {
@@ -529,15 +571,24 @@ class VoiceSatellite(
         }
     }
 
-    /** Lets Home Assistant find the panel (Settings → Devices → discovered: Wyoming). */
+    /** Lets Home Assistant find the panel (Settings → Devices → discovered: ESPHome). */
     private fun advertise() {
         val info = NsdServiceInfo().apply {
             serviceName = this@VoiceSatellite.serviceName
-            serviceType = "_wyoming._tcp"
-            port = this@VoiceSatellite.port
+            serviceType = "_esphomelib._tcp"
+            port = advertisedPort
+            // What Home Assistant reads from an ESPHome announcement.
+            setAttribute("mac", server.identity.macPlain)
+            setAttribute("friendly_name", server.identity.friendlyName)
+            setAttribute("version", ApiServer.ESPHOME_VERSION)
+            setAttribute("platform", "Android")
+            setAttribute("network", "wifi")
+            setAttribute("project_name", "WakePanel.WakePanel")
+            setAttribute("project_version", server.identity.projectVersion)
+            if (server.hasKey) setAttribute("api_encryption", NOISE) else setAttribute("api_encryption_supported", NOISE)
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) = log("voice: announced as ${info.serviceName} on port $port")
+            override fun onServiceRegistered(info: NsdServiceInfo) = log("voice: announced as ${info.serviceName} on port $advertisedPort")
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = log("voice: zeroconf failed ($code)")
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
             override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) = Unit
@@ -547,14 +598,59 @@ class VoiceSatellite(
             .onFailure { log("voice: zeroconf unavailable (${it.message})") }
     }
 
+    private fun unadvertise() {
+        nsdListener?.let { runCatching { context.getSystemService(NsdManager::class.java).unregisterService(it) } }
+        nsdListener = null
+    }
+
     companion object {
         private const val TAG = "WakePanel/Voice"
         const val RATE = 16_000
 
-        /** 1024 samples of 16-bit mono: 64 ms, the chunk size Home Assistant uses itself. */
+        /** The wake word models in assets/wake, offered to Home Assistant. */
+        val WAKE_WORDS = listOf("hey_jarvis", "okay_nabu", "hey_mycroft")
+
+        /** 1024 samples of 16-bit mono: 64 ms. */
         private const val CHUNK_SAMPLES = 1024
+
+        /** Audio from before a wake word, for Home Assistant's check (as ESPHome: 1.5 s). */
+        private const val PREROLL_SAMPLES = RATE * 3 / 2
 
         /** Home Assistant ends the recording when the speaker stops; this is the backstop. */
         private const val MAX_LISTEN_MS = 15_000L
+        private const val NOISE = "Noise_NNpsk0_25519_ChaChaPoly_SHA256"
+    }
+}
+
+/** The last [capacity] samples heard, as 16-bit little-endian PCM on demand. */
+class PrerollBuffer(private val capacity: Int) {
+    private val ring = ShortArray(capacity)
+    private var next = 0
+    private var filled = 0
+
+    fun add(samples: ShortArray, n: Int) {
+        for (i in 0 until n) {
+            ring[next] = samples[i]
+            next = (next + 1) % capacity
+        }
+        filled = minOf(capacity, filled + n)
+    }
+
+    fun clear() {
+        next = 0
+        filled = 0
+    }
+
+    /** Oldest first. */
+    fun bytes(): ByteArray {
+        val out = ByteArray(filled * 2)
+        var j = (next - filled + capacity) % capacity
+        for (i in 0 until filled) {
+            val v = ring[j].toInt()
+            out[2 * i] = v.toByte()
+            out[2 * i + 1] = (v shr 8).toByte()
+            j = (j + 1) % capacity
+        }
+        return out
     }
 }

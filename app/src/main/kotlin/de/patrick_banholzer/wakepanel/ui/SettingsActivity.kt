@@ -189,6 +189,7 @@ class SettingsActivity : ComponentActivity() {
         setMqttPassword = { app.secrets.setMqttPassword(it) },
         newStreamPassword = { app.secrets.setStreamPassword(SecretStore.newPassword()) },
         requestMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
+        forgetVoicePairing = { de.patrick_banholzer.wakepanel.voice.Voice.satellite?.forgetKey() },
         exit = {
             startActivity(KioskActivity.exitIntent(this))
             finish()

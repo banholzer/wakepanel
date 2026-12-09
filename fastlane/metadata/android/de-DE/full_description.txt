@@ -16,7 +16,7 @@ Kiosk
 Home Assistant (alles optional)
 - MQTT: Das Panel erscheint als Gerät mit Anwesenheit, Raumlicht, Helligkeit, Akku, Display und Diagnosewerten; Automationen können das Display schalten, das Dashboard neu laden und Einstellungen ändern.
 - Kamerabilder: passwortgeschützter MJPEG-Stream und Einzelbild im lokalen Netz sowie ein Bild bei Bewegung.
-- Sprachassistent: das Panel als Assist-Satellit (Wyoming). Tippen und sprechen oder „Hey Jarvis“ sagen, erkannt auf dem Panel; Antworten und Durchsagen kommen aus dem Panel.
+- Sprachassistent: das Panel als Assist-Satellit (in Home Assistant wie ein ESPHome-Sprachgerät eingebunden, verschlüsselt). Tippen und sprechen oder ein Wake Word sagen (Hey Jarvis, Okay Nabu, Hey Mycroft), erkannt auf dem Panel; Antworten, Durchsagen und Rückfragen kommen aus dem Panel.
 
 Datenschutz: keine Analyse, keine Werbung, keine Konten. Die App verbindet sich nur mit deinem Dashboard und, wenn du es einschaltest, mit deinem MQTT-Broker und Home Assistant. Kamerabilder bleiben auf dem Gerät, solange du die Kamerabilder-Funktion nicht einschaltest.
 

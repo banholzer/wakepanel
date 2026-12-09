@@ -13,6 +13,9 @@ source) belong in `CLAUDE.local.md`, which is not committed.
 
 - `motion/` pure Kotlin detector + camera simulation (no Android). Detector
   changes need a scenario in `sim/Scenarios.kt` and `ScenarioTest`.
+- `esphome/` pure Kotlin ESPHome native API, device side (Noise, protobuf,
+  sessions) for the voice satellite; `tools/esphome-check/check.py` plays Home
+  Assistant's part with the real `aioesphomeapi`.
 - `app/` Android app; `src/debug/` holds the adb control receiver.
 - `docs/architecture.md`, `docs/testing.md`, `docs/hardware-checklist.md`, `docs/home-assistant.md`,
   `docs/tablet-setup.md`.
@@ -34,6 +37,7 @@ source) belong in `CLAUDE.local.md`, which is not committed.
 
 ```sh
 ./gradlew :motion:test                    # detector + simulation report (motion/build/sim)
+./gradlew :esphome:test                   # ESPHome API: Noise vector, api.proto schema, sessions
 ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug
 # instrumented tests: see docs/testing.md (install APKs, am instrument)
 tools/release.sh pin|prepare|build|sign|verify|publish   # releases, docs/releasing.md
@@ -87,5 +91,12 @@ tools/release.sh pin|prepare|build|sign|verify|publish   # releases, docs/releas
   fresh page.
 - Settings must also work on a phone in portrait (Play reviewers and testers):
   below `NARROW` (400 dp) labels go above their controls.
+- Voice is an ESPHome device (Wyoming was removed 2026-12): message ids and
+  field numbers live in `esphome/.../Messages.kt` and are checked against
+  `api.proto`. Home Assistant sets the key itself over the all-zero Noise key
+  (provisioning); a plaintext session never gets the voice assistant. Send a
+  `wake_word_id` only with wake word audio: aioesphomeapi treats an id as
+  "audio before the wake word follows". Socket writes go through each
+  session's queue (the button calls from the main thread).
 - The emulator's idle timeout may be left at a few seconds by earlier tests:
   a dialog disappears with the display. `tools/panel.sh cmd --ei idle 300`.

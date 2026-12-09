@@ -20,7 +20,17 @@ jobs:
           packages: platform-tools platforms;android-37.2 build-tools;36.1.0
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, lint, debug build, store builds
-        run: ./gradlew :motion:test :app:testGithubDebugUnitTest :app:lintGithubDebug :app:lintPlayRelease :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest :app:assembleFdroidRelease :app:bundlePlayRelease
+        run: ./gradlew :motion:test :esphome:test :app:testGithubDebugUnitTest :app:lintGithubDebug :app:lintPlayRelease :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest :app:assembleFdroidRelease :app:bundlePlayRelease
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: ESPHome API with Home Assistant's client
+        # aioesphomeapi as pinned in Home Assistant's esphome manifest; tools/esphome-check
+        run: |
+          pip install aioesphomeapi==46.30.0
+          ./gradlew -q :esphome:runTestDevice -Pport=16053 > testdevice.log 2>&1 &
+          for i in $(seq 1 90); do grep -q READY testdevice.log && break; sleep 2; done
+          python3 tools/esphome-check/check.py 127.0.0.1 --port 16053 --wait 30 --forget --announce http://example.invalid/x.mp3
       - name: Simulation report
         if: always()
         uses: actions/upload-artifact@v4

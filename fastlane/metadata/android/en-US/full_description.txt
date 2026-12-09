@@ -16,7 +16,7 @@ Kiosk
 Home Assistant (all optional)
 - MQTT: the panel appears as a device with presence, room light, illuminance, battery, display and diagnostics, and automations can switch the display, reload the dashboard and change settings.
 - Camera pictures: a password-protected MJPEG stream and snapshot on the local network, and a picture on motion.
-- Voice assistant: the panel as an Assist satellite (Wyoming). Tap to talk or say "Hey Jarvis", detected on the panel; answers and announcements play on the panel.
+- Voice assistant: the panel as an Assist satellite (added to Home Assistant like an ESPHome voice device, encrypted). Tap to talk or say a wake word (Hey Jarvis, Okay Nabu, Hey Mycroft), detected on the panel; answers, announcements and questions play on the panel.
 
 Privacy: no analytics, no ads, no accounts. The app connects only to your dashboard, and to your MQTT broker and Home Assistant if you switch those on. Camera frames stay on the device unless you switch on camera pictures.
 

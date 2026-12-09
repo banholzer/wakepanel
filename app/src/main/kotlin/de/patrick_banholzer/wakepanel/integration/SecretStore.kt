@@ -18,7 +18,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Secrets the panel needs at runtime (MQTT and stream passwords), encrypted with a key
+ * Secrets the panel needs at runtime (MQTT and stream passwords, the voice key), encrypted with a key
  * in the Android keystore. The file sits in private storage, which is excluded
  * from backups; the key never leaves the device, so a copied file is useless.
  */
@@ -43,6 +43,14 @@ class SecretStore(context: Context) {
         write(STREAM_PASSWORD, value?.takeIf { it.isNotEmpty() })
         _streamPassword.value = value?.takeIf { it.isNotEmpty() }
     }
+
+    /**
+     * The voice satellite's encryption key (32 bytes), set by Home Assistant over the
+     * ESPHome API; null while the panel is not paired. Read once at start, so no flow.
+     */
+    var voiceKey: ByteArray?
+        get() = read(VOICE_KEY)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }?.takeIf { it.size == 32 }
+        set(value) = write(VOICE_KEY, value?.let { Base64.encodeToString(it, Base64.NO_WRAP) })
 
     /** The stream password, made up now if there is none. */
     fun streamPasswordOrNew(): String = _streamPassword.value ?: newPassword().also { setStreamPassword(it) }
@@ -96,6 +104,7 @@ class SecretStore(context: Context) {
         private const val IV_LENGTH = 12
         private const val MQTT_PASSWORD = "mqtt_password"
         private const val STREAM_PASSWORD = "stream_password"
+        private const val VOICE_KEY = "voice_key"
         private const val ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
         /** 16 characters without look-alikes (l/1, O/0): typed from the screen into Home Assistant. */

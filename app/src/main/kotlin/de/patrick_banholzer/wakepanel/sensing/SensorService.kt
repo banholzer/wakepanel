@@ -24,6 +24,8 @@ import de.patrick_banholzer.wakepanel.R
 import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.integration.HaBridge
 import de.patrick_banholzer.wakepanel.integration.PanelHttpServer
+import de.patrick_banholzer.wakepanel.esphome.KeyStore
+import de.patrick_banholzer.wakepanel.voice.VoiceIdentity
 import de.patrick_banholzer.wakepanel.voice.VoiceSatellite
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
@@ -142,8 +144,13 @@ class SensorService : LifecycleService() {
             httpPort = if (http != null) s.streamPort else 0
         }
 
-        // Assist satellite.
-        val wantedVoiceKey = if (s.voiceEnabled) listOf(s.voicePort, voiceName(s), s.haDeviceId) else null
+        // Assist satellite (ESPHome API).
+        if (s.voiceEnabled && s.voiceMac.isEmpty()) {
+            // Home Assistant's id for the device: made up once, kept with the settings.
+            // (configure() runs again with it).
+            app.scope.launch { app.settingsRepository.update { it.copy(voiceMac = it.voiceMac.ifEmpty { VoiceIdentity.newMac() }) } }
+        }
+        val wantedVoiceKey = if (s.voiceEnabled && s.voiceMac.isNotEmpty()) listOf(s.voicePort, voiceName(s), s.voiceMac) else null
         if (wantedVoiceKey != voiceKey) {
             voice?.stop()
             voice = null
@@ -154,13 +161,18 @@ class SensorService : LifecycleService() {
                         context = this,
                         scope = lifecycleScope,
                         port = s.voicePort,
-                        serviceName = s.haDeviceId.ifEmpty { "wakepanel-${Build.MODEL}" },
-                        satelliteName = voiceName(s),
-                        version = BuildConfig.VERSION_NAME,
-                        allowedHost = s.voiceAllowedHost,
-                        onPaired = { host -> app.scope.launch { app.settingsRepository.update { it.copy(voiceAllowedHost = host) } } },
+                        identity = VoiceIdentity.of(s.voiceMac, voiceName(s), BuildConfig.VERSION_NAME),
+                        keyStore = object : KeyStore {
+                            override fun load() = app.secrets.voiceKey
+
+                            override fun save(key: ByteArray?) {
+                                app.secrets.voiceKey = key
+                            }
+                        },
+                        activeWakeWords = s.activeWakeWords,
+                        saveActiveWakeWords = { ids -> app.scope.launch { app.settingsRepository.update { it.copy(activeWakeWords = ids) } } },
                         onActivity = app.hub::onUserActivity,
-                        log = { app.hub.log(EventSource.SYSTEM, it) },
+                        logger = { app.hub.log(EventSource.SYSTEM, it) },
                     ).also { it.start() }
                 } catch (e: java.io.IOException) {
                     app.hub.log(EventSource.SYSTEM, "voice: port ${s.voicePort} unavailable (${e.message})")
@@ -171,7 +183,7 @@ class SensorService : LifecycleService() {
                 goForeground()
             }
         }
-        voice?.setAllowedHost(s.voiceAllowedHost)
+        voice?.setActiveWakeWords(s.activeWakeWords)
         voice?.setWakeWord(s.wakeWord)
         voice?.setRadioVoice(s.radioVoice)
 

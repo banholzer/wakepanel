@@ -345,7 +345,7 @@ class KioskActivity : ComponentActivity() {
     }
 
     private fun renderVoice(v: VoiceUi, s: PanelSettings) {
-        val connected = v.phase != VoicePhase.OFFLINE && v.phase != VoicePhase.PAUSED
+        val connected = v.phase != VoicePhase.OFFLINE
         micButton.visibility = if (s.voiceEnabled && s.voiceButton && connected) View.VISIBLE else View.GONE
         (micButton.background as GradientDrawable).setColor(if (v.phase == VoicePhase.LISTENING) MIC_LISTENING else MIC_IDLE)
         val text = when {
@@ -369,7 +369,7 @@ class KioskActivity : ComponentActivity() {
 
     private fun voiceError(code: String): String = when (code) {
         "offline" -> getString(R.string.voice_offline)
-        "paused" -> getString(R.string.voice_paused)
+        "pipeline" -> getString(R.string.voice_pipeline_failed)
         "microphone" -> getString(R.string.voice_no_microphone)
         else -> getString(R.string.voice_error, code)
     }

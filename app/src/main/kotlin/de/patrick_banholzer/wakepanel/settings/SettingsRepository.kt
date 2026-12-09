@@ -79,10 +79,12 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val streamPort = intPreferencesKey("stream_port")
         val motionSnapshot = booleanPreferencesKey("motion_snapshot")
         val voiceEnabled = booleanPreferencesKey("voice_enabled")
-        val voicePort = intPreferencesKey("voice_port")
-        val voiceAllowedHost = stringPreferencesKey("voice_allowed_host")
+        // "voice_port" and "voice_allowed_host" belonged to the Wyoming satellite (port 10700).
+        val voicePort = intPreferencesKey("voice_api_port")
+        val voiceMac = stringPreferencesKey("voice_mac")
         val voiceButton = booleanPreferencesKey("voice_button")
         val wakeWord = booleanPreferencesKey("wake_word")
+        val activeWakeWords = stringPreferencesKey("active_wake_words")
         val radioVoice = booleanPreferencesKey("radio_voice")
     }
 
@@ -127,9 +129,10 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             motionSnapshot = p[Keys.motionSnapshot] ?: d.motionSnapshot,
             voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
             voicePort = p[Keys.voicePort] ?: d.voicePort,
-            voiceAllowedHost = p[Keys.voiceAllowedHost] ?: d.voiceAllowedHost,
+            voiceMac = p[Keys.voiceMac] ?: d.voiceMac,
             voiceButton = p[Keys.voiceButton] ?: d.voiceButton,
             wakeWord = p[Keys.wakeWord] ?: d.wakeWord,
+            activeWakeWords = p[Keys.activeWakeWords]?.split(',')?.filter { it.isNotEmpty() } ?: d.activeWakeWords,
             radioVoice = p[Keys.radioVoice] ?: d.radioVoice,
         )
     }
@@ -173,9 +176,12 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.motionSnapshot] = s.motionSnapshot
         p[Keys.voiceEnabled] = s.voiceEnabled
         p[Keys.voicePort] = s.voicePort
-        p[Keys.voiceAllowedHost] = s.voiceAllowedHost
+        p[Keys.voiceMac] = s.voiceMac
+        p.remove(stringPreferencesKey("voice_allowed_host"))
+        p.remove(intPreferencesKey("voice_port"))
         p[Keys.voiceButton] = s.voiceButton
         p[Keys.wakeWord] = s.wakeWord
+        p[Keys.activeWakeWords] = s.activeWakeWords.joinToString(",")
         p[Keys.radioVoice] = s.radioVoice
     }
 

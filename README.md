@@ -43,8 +43,10 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
   diagnostics, and can be controlled from automations (display, reload,
   dashboard URL, timeout, volume). Optional camera pictures: a password-protected
   MJPEG stream and snapshot, and a picture on motion. Optional voice
-  assistant: the panel as an Assist satellite (tap to talk or say "Hey
-  Jarvis", detected on the panel; announcements). See
+  assistant: the panel as an Assist satellite, added to Home Assistant like an
+  ESPHome voice device and encrypted (tap to talk or say a wake word: Hey
+  Jarvis, Okay Nabu or Hey Mycroft, detected on the panel and checked again by
+  Home Assistant's next-generation voice; announcements and questions). See
   [docs/home-assistant.md](docs/home-assistant.md).
 - Live calibration view: what the camera sees (as blocks), what changed, and
   every number the detector uses, plus an event log.
@@ -204,7 +206,11 @@ unsigned; `tools/release.sh` signs them (see
   scenario (frames with changed blocks, timeline of the detector) and a
   `summary.md`.
 - **App logic** (`./gradlew :app:testGithubDebugUnitTest`): idle/wake state machine,
-  settings gesture, PIN, settings mapping.
+  settings gesture, PIN, settings mapping, the wake word frontend.
+- **ESPHome API** (`./gradlew :esphome:test`, `tools/esphome-check`): the Noise
+  handshake against the test vector, the message schema against `api.proto`,
+  provisioning and the voice assistant over loopback, and the whole exchange
+  with Home Assistant's own client library.
 - **Emulator** (`app/src/androidTest`): the whole loop on an emulator with the
   simulated camera: idle → off, walk-in → on, light rules, no self-wake in a
   dark room, real screen-off via device admin and wake via motion, kiosk lock
