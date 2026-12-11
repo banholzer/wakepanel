@@ -63,6 +63,20 @@ internal object DeviceInfoResponse {
     const val API_ENCRYPTION_PROVISIONABLE = 26
 }
 
+/** API 1.15+: clients read the feature flags here and ignore those in DeviceInfoResponse. */
+internal object DeviceCapabilitiesRequest {
+    const val ID = 149
+}
+
+internal object DeviceCapabilitiesResponse {
+    const val ID = 150
+    const val VOICE_ASSISTANT = 2
+}
+
+internal object VoiceAssistantCapabilities {
+    const val FEATURE_FLAGS = 1
+}
+
 internal object ListEntitiesRequest {
     const val ID = 11
 }
@@ -167,7 +181,8 @@ internal object NoiseEncryptionSetKeyResponse {
 /** The messages above, for ProtoSchemaTest. */
 internal val SCHEMA: List<Any> = listOf(
     HelloRequest, HelloResponse, DisconnectRequest, DisconnectResponse, PingRequest, PingResponse,
-    DeviceInfoRequest, DeviceInfoResponse, ListEntitiesRequest, ListEntitiesDoneResponse,
+    DeviceInfoRequest, DeviceInfoResponse, DeviceCapabilitiesRequest, DeviceCapabilitiesResponse,
+    VoiceAssistantCapabilities, ListEntitiesRequest, ListEntitiesDoneResponse,
     SubscribeVoiceAssistantRequest, VoiceAssistantAudioSettings, VoiceAssistantRequest, VoiceAssistantResponse,
     VoiceAssistantEventData, VoiceAssistantEventResponse, VoiceAssistantAudio, VoiceAssistantAnnounceRequest,
     VoiceAssistantAnnounceFinished, VoiceAssistantWakeWord, VoiceAssistantConfigurationRequest,

@@ -53,10 +53,20 @@ def tone(seconds: float, rate: int = 16000) -> bytes:
     return b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / rate))) for i in range(n))
 
 
+async def capabilities(cli: APIClient, info) -> None:
+    """What Home Assistant asks on every connect (API 1.15+: a request of its own)."""
+    caps = await cli.device_capabilities_compat(info)
+    flags = caps.voice_assistant.feature_flags
+    if flags != info.voice_assistant_feature_flags:
+        fail(f"capabilities report voice flags {flags}, device info {info.voice_assistant_feature_flags}")
+    ok(f"capabilities (API {cli.api_version.major}.{cli.api_version.minor}): voice flags {flags}")
+
+
 async def provision(host: str, port: int) -> str:
     cli = APIClient(host, port, "", noise_psk=None, client_info="esphome-check")
     await cli.connect(login=True)
     info = await cli.device_info()
+    await capabilities(cli, info)
     await cli.disconnect()
     ok(f"plaintext device info: {info.name} ({info.friendly_name}), mac {info.mac_address}, "
        f"voice flags {info.voice_assistant_feature_flags}")
@@ -89,6 +99,7 @@ async def voice(host: str, port: int, key: str, wait: float, forget: bool, annou
     cli = APIClient(host, port, "", noise_psk=key, client_info="esphome-check")
     await cli.connect(login=True)
     info = await cli.device_info()
+    await capabilities(cli, info)
     ok(f"encrypted device info: {info.name}, version {info.project_version} (ESPHome {info.esphome_version}), "
        f"provisionable={info.api_encryption_provisionable}")
     entities, services = await cli.list_entities_services()

@@ -298,6 +298,13 @@ class ApiServer(
                     sendClose()
                 }
                 DeviceInfoRequest.ID -> send(DeviceInfoResponse.ID, deviceInfo())
+                DeviceCapabilitiesRequest.ID -> send(
+                    DeviceCapabilitiesResponse.ID,
+                    ProtoWriter().message(
+                        DeviceCapabilitiesResponse.VOICE_ASSISTANT,
+                        ProtoWriter().uint32(VoiceAssistantCapabilities.FEATURE_FLAGS, featureFlags),
+                    ),
+                )
                 ListEntitiesRequest.ID -> send(ListEntitiesDoneResponse.ID, ProtoWriter())
                 SubscribeVoiceAssistantRequest.ID -> subscribe(t, m)
                 VoiceAssistantConfigurationRequest.ID -> send(VoiceAssistantConfigurationResponse.ID, configuration())

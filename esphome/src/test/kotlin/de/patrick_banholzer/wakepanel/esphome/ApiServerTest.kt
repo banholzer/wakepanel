@@ -88,6 +88,10 @@ class ApiServerTest {
             assertTrue(info.bool(DeviceInfoResponse.API_ENCRYPTION_SUPPORTED))
             assertTrue(info.bool(DeviceInfoResponse.API_ENCRYPTION_PROVISIONABLE))
             assertEquals(ApiServer.DEFAULT_FEATURES, info.uint32(DeviceInfoResponse.VOICE_ASSISTANT_FEATURE_FLAGS))
+            // API 1.15+: Home Assistant reads the flags from here, before the key is set.
+            c.write(DeviceCapabilitiesRequest.ID)
+            val caps = c.expect(DeviceCapabilitiesResponse.ID).messages(DeviceCapabilitiesResponse.VOICE_ASSISTANT)
+            assertEquals(ApiServer.DEFAULT_FEATURES, caps.single().uint32(VoiceAssistantCapabilities.FEATURE_FLAGS))
             c.write(ListEntitiesRequest.ID)
             c.expect(ListEntitiesDoneResponse.ID)
             c.write(PingRequest.ID)
