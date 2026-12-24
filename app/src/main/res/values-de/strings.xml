@@ -156,6 +156,8 @@
     <string name="ha_idle_timeout">Display-Timeout</string>
     <string name="ha_camera_wake">Bei Bewegung wecken</string>
     <string name="ha_volume">Lautstärke</string>
+    <string name="ha_popup">Popup</string>
+    <string name="ha_popup_duration">Popup-Dauer</string>
     <string name="camera_pictures">Kamerabilder</string>
     <string name="camera_pictures_hint">Standardmäßig aus. Eingeschaltet verlassen Kamerabilder das Panel: als Stream im lokalen Netz oder als Bild an Home Assistant. Die Kamera-Anzeige von Android bleibt dabei an, und das Ereignisprotokoll zeigt, wer den Stream ansieht.</string>
     <string name="camera_stream">Kamera-Stream (MJPEG)</string>

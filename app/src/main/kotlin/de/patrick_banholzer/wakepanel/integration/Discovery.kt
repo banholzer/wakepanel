@@ -66,6 +66,12 @@ object Keys {
     const val VOLUME = "volume"
     const val CAMERA = "camera"
     const val SCREEN_OFF = "screen_off"
+    const val POPUP = "popup"
+    const val POPUP_DURATION = "popup_duration"
+
+    /** State of [POPUP] while no camera is shown; as a command it closes the popup. */
+    const val POPUP_NONE = "none"
+    val POPUP_SECONDS = 10..600
 
     /** States of [SCREEN_OFF]: really off (device admin), or only dark (overlay). */
     val SCREEN_OFF_STATES = listOf("display_off", "dimmed")
@@ -164,6 +170,15 @@ object Discovery {
             entity(
                 Keys.VOLUME, "number", "command_topic" to t.command(Keys.VOLUME), "state_topic" to t.state(Keys.VOLUME),
                 "min" to 0, "max" to 100, "step" to 1, "mode" to "slider", "unit_of_measurement" to "%", "icon" to "mdi:volume-high",
+            ),
+            entity(
+                Keys.POPUP, "text", "command_topic" to t.command(Keys.POPUP), "state_topic" to t.state(Keys.POPUP),
+                "max" to 255, "pattern" to "^(${Keys.POPUP_NONE}|camera\\.[a-z0-9_]+)?$", "icon" to "mdi:cctv",
+            ),
+            entity(
+                Keys.POPUP_DURATION, "number", "command_topic" to t.command(Keys.POPUP_DURATION), "state_topic" to t.state(Keys.POPUP_DURATION),
+                "min" to Keys.POPUP_SECONDS.first, "max" to Keys.POPUP_SECONDS.last, "step" to 5, "mode" to "box", "unit_of_measurement" to "s",
+                "device_class" to "duration", "icon" to "mdi:timer-outline", config,
             ),
         ).toMap(linkedMapOf())
 

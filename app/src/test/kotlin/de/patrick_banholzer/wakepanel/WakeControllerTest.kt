@@ -112,6 +112,29 @@ class WakeControllerTest {
     }
 
     @Test
+    fun holdSuspendsTheIdleTimeoutWhichThenStartsAnew() {
+        val c = controller()
+        c.hold = true
+        c.advance(60_000)
+        assertEquals(AWAKE, c.state)
+        assertNull(c.remainingMs())
+        c.hold = false
+        assertEquals(10_000L, c.remainingMs())
+        c.advance(9_500)
+        assertEquals(AWAKE, c.state)
+        c.advance(500)
+        assertEquals(ASLEEP, c.state)
+    }
+
+    @Test
+    fun holdDoesNotKeepTheDisplayOnAgainstACommand() {
+        val c = controller()
+        c.hold = true
+        c.command(ASLEEP)
+        assertEquals(ASLEEP, c.state)
+    }
+
+    @Test
     fun externalScreenEventsAreTrackedNotFought() {
         val c = controller()
         c.screenOffExternally()

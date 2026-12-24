@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
  * adb control for emulator tests (debug builds only). Extras, all optional:
  *   --es sim walk|stay|clear|light_on|light_off|dim|glitch|noise_high|noise_normal
  *   --es display on|off
+ *   --es popup <camera entity|none>       (show a camera over the dashboard, as Home Assistant does)
+ *   --ei popupsec <seconds>
  *   --es url <url>              --ei idle <seconds>
  *   --es method AUTO|DIM|DEVICE_ADMIN
  *   --es source CAMERA|SYNTHETIC
@@ -51,9 +53,11 @@ class DebugCommandReceiver : BroadcastReceiver() {
         intent.getStringExtra("display")?.let {
             app.hub.command(if (it == "off") DisplayState.ASLEEP else DisplayState.AWAKE)
         }
+        intent.getStringExtra("popup")?.let { if (it == "none") app.hub.closePopup() else app.hub.openPopup(it) }
         val changes = mutableListOf<(PanelSettings) -> PanelSettings>()
         intent.getStringExtra("url")?.let { v -> changes += { it.copy(startUrl = v) } }
         if (intent.hasExtra("idle")) intent.getIntExtra("idle", 120).let { v -> changes += { it.copy(idleTimeoutSec = v) } }
+        if (intent.hasExtra("popupsec")) intent.getIntExtra("popupsec", 60).let { v -> changes += { it.copy(popupDurationSec = v) } }
         intent.getStringExtra("method")?.let { v -> changes += { it.copy(screenOffMethod = ScreenOffMethod.valueOf(v)) } }
         intent.getStringExtra("source")?.let { v -> changes += { it.copy(frameSource = FrameSourceKind.valueOf(v)) } }
         intent.getStringExtra("lightoff")?.let { v -> changes += { it.copy(lightOffAction = LightOffAction.valueOf(v)) } }

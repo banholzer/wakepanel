@@ -78,6 +78,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val cameraStream = booleanPreferencesKey("camera_stream")
         val streamPort = intPreferencesKey("stream_port")
         val motionSnapshot = booleanPreferencesKey("motion_snapshot")
+        val popupDuration = intPreferencesKey("popup_duration_sec")
         val voiceEnabled = booleanPreferencesKey("voice_enabled")
         // "voice_port" and "voice_allowed_host" belonged to the Wyoming satellite (port 10700).
         val voicePort = intPreferencesKey("voice_api_port")
@@ -127,6 +128,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             cameraStream = p[Keys.cameraStream] ?: d.cameraStream,
             streamPort = p[Keys.streamPort] ?: d.streamPort,
             motionSnapshot = p[Keys.motionSnapshot] ?: d.motionSnapshot,
+            popupDurationSec = p[Keys.popupDuration] ?: d.popupDurationSec,
             voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
             voicePort = p[Keys.voicePort] ?: d.voicePort,
             voiceMac = p[Keys.voiceMac] ?: d.voiceMac,
@@ -174,6 +176,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.cameraStream] = s.cameraStream
         p[Keys.streamPort] = s.streamPort
         p[Keys.motionSnapshot] = s.motionSnapshot
+        p[Keys.popupDuration] = s.popupDurationSec
         p[Keys.voiceEnabled] = s.voiceEnabled
         p[Keys.voicePort] = s.voicePort
         p[Keys.voiceMac] = s.voiceMac

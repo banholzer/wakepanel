@@ -93,6 +93,8 @@ data class PanelSettings(
     val streamPort: Int = 8081,
     /** A camera picture to Home Assistant over MQTT on motion. */
     val motionSnapshot: Boolean = false,
+    /** A camera popup from Home Assistant closes after this long without a touch. */
+    val popupDurationSec: Int = 60,
     /** Assist satellite over the ESPHome API (see voice/VoiceSatellite). The encryption key is in SecretStore. */
     val voiceEnabled: Boolean = false,
     val voicePort: Int = 6053,

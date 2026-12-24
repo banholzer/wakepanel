@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!--
+  Stand-in for Home Assistant's camera dialog in emulator tests. It has what the
+  panel relies on: a <home-assistant> element with `hass.states` (there two seconds
+  after loading, like a slow connection), the `hass-more-info` event that opens
+  <ha-more-info-dialog> in its shadow root, `close-dialog` to close it, and
+  `dialog-closed` afterwards. The talk button asks for the microphone; the one on
+  the page does so without a dialog, which the panel must refuse.
+  Load it as http://127.0.0.1:<port>/camera.html (loopback is a secure context).
+  The document title carries the state, for checks over the WebView's debugger.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loading</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111827; color: #e5e7eb; height: 100vh; }
+  button { font-size: 28px; padding: 16px 28px; margin: 24px; }
+  #log { padding: 24px; font-size: 20px; white-space: pre; }
+</style>
+</head>
+<body>
+<button id="sneaky">Microphone without a dialog</button>
+<div id="log"></div>
+<home-assistant></home-assistant>
+<script>
+  const log = (t) => { document.getElementById('log').textContent += t + '\n'; document.title = t; };
+  const microphone = async (where) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      log(where + ': microphone granted');
+      return stream;
+    } catch (e) {
+      log(where + ': microphone ' + e.name);
+    }
+  };
+  document.getElementById('sneaky').onclick = () => microphone('page');
+
+  customElements.define('ha-more-info-dialog', class extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener('close-dialog', () => this.closeDialog());
+    }
+    showDialog(entityId) {
+      this.innerHTML = '<div style="position:fixed;inset:10%;background:#1f2937;border-radius:16px;padding:32px;font-size:32px">' +
+        entityId + '<br><button id="talk">Start talking</button><button id="close">Close</button></div>';
+      this.querySelector('#talk').onclick = async () => { this.stream = await microphone('dialog'); };
+      this.querySelector('#close').onclick = () => this.closeDialog();
+      log('open ' + entityId);
+    }
+    closeDialog() {
+      if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+      this.innerHTML = '';
+      log('closed');
+      // Home Assistant's events carry `detail` as a plain property.
+      const e = new Event('dialog-closed', { bubbles: true, composed: true });
+      e.detail = { dialog: 'ha-more-info-dialog' };
+      this.dispatchEvent(e);
+    }
+  });
+
+  const ha = document.querySelector('home-assistant');
+  ha.attachShadow({ mode: 'open' });
+  ha.addEventListener('hass-more-info', (e) => {
+    let dialog = ha.shadowRoot.querySelector('ha-more-info-dialog');
+    if (!dialog) {
+      dialog = document.createElement('ha-more-info-dialog');
+      ha.shadowRoot.appendChild(dialog);
+    }
+    dialog.showDialog(e.detail.entityId);
+  });
+  setTimeout(() => {
+    ha.hass = { states: { 'camera.door': {}, 'camera.garden': {} } };
+    log('connected');
+  }, 2000);
+</script>
+</body>
+</html>

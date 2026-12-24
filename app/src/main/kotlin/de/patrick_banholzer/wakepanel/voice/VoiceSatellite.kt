@@ -139,6 +139,10 @@ class VoiceSatellite(
     @Volatile
     private var wakeEnabled = false
 
+    /** The page has the microphone (two-way audio with a camera): do not listen for wake words. */
+    @Volatile
+    private var wakePaused = false
+
     /** Set when the wake word models must forget what they heard (after a conversation). */
     @Volatile
     private var wakeResetPending = false
@@ -205,6 +209,14 @@ class VoiceSatellite(
     fun setWakeWord(on: Boolean) {
         if (wakeEnabled == on) return
         wakeEnabled = on
+        wakeResetPending = true
+        updateMic()
+    }
+
+    /** Stops listening for wake words while someone talks through the page, and starts again after it. */
+    fun pauseWakeWord(paused: Boolean) {
+        if (wakePaused == paused) return
+        wakePaused = paused
         wakeResetPending = true
         updateMic()
     }
@@ -419,7 +431,7 @@ class VoiceSatellite(
 
     // --- microphone ---
 
-    private fun listening() = wakeEnabled && !wakeFailed && client && active.isNotEmpty() && hasMicPermission()
+    private fun listening() = wakeEnabled && !wakePaused && !wakeFailed && client && active.isNotEmpty() && hasMicPermission()
 
     private fun wantMic() = streaming || listening()
 

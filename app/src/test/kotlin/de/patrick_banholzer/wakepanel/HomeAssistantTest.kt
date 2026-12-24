@@ -84,6 +84,29 @@ class HomeAssistantTest {
     }
 
     @Test
+    fun popupTakesOnlyCameraEntities() {
+        assertEquals(PanelAction.Popup("camera.haustuer_2"), Commands.parse(Keys.POPUP, "camera.haustuer_2"))
+        assertEquals(PanelAction.Popup(null), Commands.parse(Keys.POPUP, "none"))
+        assertEquals(PanelAction.Popup(null), Commands.parse(Keys.POPUP, ""))
+        for (bad in listOf("light.kitchen", "camera.", "camera.a\");alert(1);(\"", "camera.a camera.b", "Camera.Door", "https://ha.example/")) {
+            assertNull(bad, Commands.parse(Keys.POPUP, bad))
+        }
+        assertEquals(PanelAction.PopupDuration(90), Commands.parse(Keys.POPUP_DURATION, "90.0"))
+        assertNull(Commands.parse(Keys.POPUP_DURATION, "5"))
+        assertNull(Commands.parse(Keys.POPUP_DURATION, "601"))
+    }
+
+    @Test
+    fun popupPatternMatchesWhatThePanelAccepts() {
+        val popup = JSONObject(Discovery.payload(device) { it }).getJSONObject("components").getJSONObject(Keys.POPUP)
+        assertEquals("text", popup.getString("platform"))
+        val pattern = Regex(popup.getString("pattern"))
+        for (value in listOf("camera.door", "none", "", "light.kitchen", "camera.", "Camera.Door")) {
+            assertEquals(value, Commands.parse(Keys.POPUP, value) != null, pattern.matches(value))
+        }
+    }
+
+    @Test
     fun presenceEndsAfterTheClearTime() {
         val p = Presence(60_000)
         assertFalse(p.occupied(0))

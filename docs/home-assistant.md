@@ -40,6 +40,8 @@ keep the broker's access control on.
 | Charging | binary sensor | |
 | Reload dashboard | button | Reloads the web view |
 | Volume | number (%) | Media volume |
+| Popup | text | A camera entity (`camera.front_door`) to show over the dashboard; `none` closes it. The state is what is shown now, see [Camera popup](#camera-popup-doorbell-motion) |
+| Popup duration | number (s, config) | How long a popup stays without a touch (10–600, default 60) |
 | Dashboard URL | text (config) | http(s) URLs only, up to 255 characters |
 | Display timeout | number (s, config) | 0 = never |
 | Wake on motion | switch (config) | Camera wake on or off |
@@ -72,6 +74,37 @@ forward the port to the internet.
 **Picture on motion:** with MQTT on, a camera entity "Camera" gets a picture
 when the panel connects and then on motion, at most every 10 seconds. Handy
 for notifications ("someone is in the hallway", with the picture).
+
+## Camera popup (doorbell, motion)
+
+Set the **Popup** entity to a camera, and the panel wakes and shows it over the
+dashboard, in Home Assistant's own camera dialog. The dashboard is not
+reloaded. The popup closes after the popup duration (a touch starts it anew),
+when it is set to `none`, when someone closes the dialog, or when the display
+is switched off. The display timeout waits meanwhile. Another camera replaces
+the one shown. Settings, or another app in front, delay it until the dashboard
+is visible again.
+
+The dashboard must be Home Assistant (logged in). If it cannot show the camera
+within 15 seconds, the popup ends and the panel's event log says why; the
+display is on in any case.
+
+**Talking back (two-way audio)** is the talk button in that dialog. It needs:
+
+- a camera whose integration supports two-way audio, and the *Two-way audio*
+  preview switched on in Home Assistant (Settings → System → Labs, 2026.11 and
+  later). When it came out, that was Reolink (over RTSP) and Matter cameras.
+- the dashboard over **HTTPS** with a certificate Android trusts: web views give
+  no microphone to `http://` pages. Changing the address means logging in again.
+- the microphone permission; the panel asks at the first use.
+
+The panel gives the page the microphone only while a popup is open, and only to
+the dashboard's own address. It cannot see when the talking ends, so a
+popup with the microphone stays up to 5 minutes; close the dialog to end it.
+Wake words pause from the first talk until the popup closes.
+
+A sound or an announcement comes from the automation, see the
+[example](#examples).
 
 ## Voice assistant (Assist satellite)
 
@@ -166,7 +199,8 @@ All below `wakepanel/<device id>/` (the id is shown in the panel's settings):
 - `<entity>`: state, e.g. `battery` → `87`, `display` → `ON`
 - `camera`: JPEG bytes (only with "Picture to Home Assistant on motion")
 - `<entity>/set`: commands, e.g. `display/set` ← `OFF`, `brightness/set` ← `60`,
-  `reload/set` ← `PRESS`, `url/set` ← `http://homeassistant.local:8123/lovelace/1`
+  `reload/set` ← `PRESS`, `url/set` ← `http://homeassistant.local:8123/lovelace/1`,
+  `popup/set` ← `camera.front_door` or `none`
 - Discovery: `homeassistant/device/<device id>/config` (retained). When Home
   Assistant announces itself on `homeassistant/status`, the panel sends the
   configuration and every state again.
@@ -197,7 +231,8 @@ automation:
 On Samsung tablets, One UI's own "Protect battery" (stops at 85 %) is an
 alternative without a smart plug.
 
-Wake the panel and show the front door when the doorbell rings:
+Show the front door on the panel when the doorbell rings (this also wakes it),
+and say so:
 
 ```yaml
 automation:
@@ -209,13 +244,19 @@ automation:
     actions:
       - action: text.set_value
         target:
-          entity_id: text.wakepanel_flur_dashboard_url
+          entity_id: text.wakepanel_flur_popup
         data:
-          value: http://homeassistant.local:8123/lovelace/door
-      - action: light.turn_on
+          value: camera.front_door
+      - action: assist_satellite.announce
         target:
-          entity_id: light.wakepanel_flur_display
+          entity_id: assist_satellite.wakepanel_flur
+        data:
+          message: Someone is at the door
 ```
+
+The announcement needs the voice assistant; leave it out otherwise. For motion,
+use the motion sensor as the trigger, and a condition (at night, nobody home)
+if the camera sees a lot of traffic.
 
 Entity ids depend on the device name; look them up on the device page.
 

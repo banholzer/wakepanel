@@ -42,9 +42,16 @@ class WakeController(
 
     private var lastActivityMs = clockMs()
 
-    /** Milliseconds until the idle timeout fires, or null when asleep or never idle. */
+    /** While set, the idle timeout does not fire (a popup is open); it starts anew afterwards. */
+    var hold: Boolean = false
+        set(value) {
+            if (field && !value) lastActivityMs = clockMs()
+            field = value
+        }
+
+    /** Milliseconds until the idle timeout fires, or null when asleep, held or never idle. */
     fun remainingMs(): Long? {
-        if (state != DisplayState.AWAKE || config.idleTimeoutMs <= 0) return null
+        if (state != DisplayState.AWAKE || hold || config.idleTimeoutMs <= 0) return null
         return (config.idleTimeoutMs - (clockMs() - lastActivityMs)).coerceAtLeast(0)
     }
 
@@ -91,7 +98,7 @@ class WakeController(
 
     fun tick() {
         val timeout = config.idleTimeoutMs
-        if (state == DisplayState.AWAKE && timeout > 0 && clockMs() - lastActivityMs >= timeout) {
+        if (state == DisplayState.AWAKE && !hold && timeout > 0 && clockMs() - lastActivityMs >= timeout) {
             transition(DisplayState.ASLEEP, Reason.IDLE)
         }
     }

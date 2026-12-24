@@ -13,8 +13,12 @@ import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -23,6 +27,8 @@ import android.webkit.WebViewClient
 import androidx.core.net.toUri
 import de.patrick_banholzer.wakepanel.BuildConfig
 import de.patrick_banholzer.wakepanel.R
+import de.patrick_banholzer.wakepanel.integration.Json
+import de.patrick_banholzer.wakepanel.power.Popup
 
 /**
  * The dashboard web view, set up for a long-running wall panel:
@@ -37,7 +43,27 @@ class PanelWebView(
     private val context: Context,
     private val onError: (String) -> Unit,
     private val onLoaded: () -> Unit,
+    /** What became of the camera asked for with [openCamera]; main thread. */
+    private val onCamera: (id: Int, result: CameraResult) -> Unit,
+    /**
+     * The dashboard page asks for the microphone (two-way audio): answer with
+     * grant() or deny(). Only asked for the dashboard's own origin.
+     */
+    private val onMicrophoneRequest: (PermissionRequest) -> Unit,
 ) {
+    enum class CameraResult {
+        OPENED,
+
+        /** Closed in the page (someone closed the dialog). */
+        CLOSED,
+
+        /** The page is not Home Assistant, or not logged in or connected. */
+        NO_PAGE,
+
+        /** Home Assistant has no such entity. */
+        NO_ENTITY,
+    }
+
     private val handler = Handler(Looper.getMainLooper())
 
     /**
@@ -55,6 +81,9 @@ class PanelWebView(
     private var url: String? = null
     private var retryDelayMs = RETRY_MIN_MS
     private val retry = Runnable { url?.let { view.loadUrl(it) } }
+
+    /** The camera to show; asked for again when the page loads anew meanwhile. */
+    private var camera: Popup? = null
 
     /** Whether the last page load failed (the error page shows, not the dashboard). */
     private var failed = false
@@ -127,6 +156,21 @@ class PanelWebView(
         }
     }
 
+    /**
+     * Shows a camera with Home Assistant's own dialog, on top of the dashboard: live
+     * picture and, where the camera has it, the talk button. The page may still be
+     * loading or reconnecting after a dark phase, so the script waits for it.
+     */
+    fun openCamera(popup: Popup) {
+        camera = popup
+        view.evaluateJavascript(openCameraScript(popup), null)
+    }
+
+    fun closeCamera() {
+        camera = null
+        view.evaluateJavascript(CLOSE_CAMERA_SCRIPT, null)
+    }
+
     fun canGoBack() = view.canGoBack()
 
     fun goBack() = view.goBack()
@@ -156,6 +200,7 @@ class PanelWebView(
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = Client()
+        webChromeClient = ChromeClient()
     }
 
     private fun scheduleRetry(reason: String) {
@@ -183,6 +228,34 @@ class PanelWebView(
         fun cachesCleared() {
             if (awaitingCacheClear) handler.post(reloadPage)
         }
+
+        /** From [openCameraScript], with the name of a [CameraResult]. */
+        @JavascriptInterface
+        fun camera(id: Int, result: String) {
+            val known = CameraResult.entries.firstOrNull { it.name == result } ?: return
+            handler.post { if (camera?.id == id) onCamera(id, known) }
+        }
+    }
+
+    private inner class ChromeClient : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest) {
+            val wantsOnlyMicrophone = request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            if (wantsOnlyMicrophone && WebOrigin.same(request.origin.toString(), url)) onMicrophoneRequest(request) else request.deny()
+        }
+
+        // As without a chrome client: no system dialogs on the panel.
+        override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult) = cancel(result)
+
+        override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult) = cancel(result)
+
+        override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult) = cancel(result)
+
+        override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult) = cancel(result)
+
+        private fun cancel(result: JsResult): Boolean {
+            result.cancel()
+            return true
+        }
     }
 
     private inner class Client : WebViewClient() {
@@ -202,6 +275,7 @@ class PanelWebView(
             if (failed) return
             view.evaluateJavascript(PULL_SCRIPT, null)
             retryDelayMs = RETRY_MIN_MS
+            camera?.let { view.evaluateJavascript(openCameraScript(it), null) }
             onLoaded()
         }
 
@@ -244,6 +318,7 @@ class PanelWebView(
         private const val RETRY_MAX_MS = 60_000L
         private const val CACHE_CLEAR_TIMEOUT_MS = 3_000L
         private const val BRIDGE = "WakePanelTouch"
+        private const val CAMERA_WAIT_MS = 15_000
 
         /**
          * Reports on each touch start whether a downward drag belongs to the page:
@@ -269,6 +344,61 @@ class PanelWebView(
               window.addEventListener('touchstart', function (e) {
                 $BRIDGE.touchStart(blocked(e));
               }, { capture: true, passive: true });
+            })();
+        """.trimIndent()
+
+        /**
+         * Opens the more-info dialog of a camera, as a card on the dashboard would
+         * (event `hass-more-info` on Home Assistant's root element), once the page knows
+         * the entity, and reports when the dialog closes. An entity is only "unknown"
+         * while the page is connected: right after a dark phase it may not be.
+         */
+        private fun openCameraScript(popup: Popup): String = """
+            (function (entity, id) {
+              var w = window, now = w.__wakepanelCamera;
+              if (now && now.id === id) return;
+              var mine = w.__wakepanelCamera = { id: id, open: false };
+              if (!w.__wakepanelCameraClosed) {
+                w.__wakepanelCameraClosed = true;
+                w.addEventListener('dialog-closed', function (e) {
+                  var c = w.__wakepanelCamera;
+                  if (!c || !c.open || !e.detail || e.detail.dialog !== 'ha-more-info-dialog') return;
+                  w.__wakepanelCamera = null;
+                  $BRIDGE.camera(c.id, 'CLOSED');
+                });
+              }
+              var until = Date.now() + $CAMERA_WAIT_MS;
+              (function attempt() {
+                if (w.__wakepanelCamera !== mine) return;
+                var ha = document.querySelector('home-assistant');
+                var states = ha && ha.hass && ha.hass.states;
+                if (states && states[entity]) {
+                  mine.open = true;
+                  ha.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: entity }, bubbles: true, composed: true }));
+                  $BRIDGE.camera(id, 'OPENED');
+                } else if (Date.now() > until) {
+                  w.__wakepanelCamera = null;
+                  $BRIDGE.camera(id, states ? 'NO_ENTITY' : 'NO_PAGE');
+                } else {
+                  setTimeout(attempt, 250);
+                }
+              })();
+            })(${Json.write(popup.entityId)}, ${popup.id});
+        """.trimIndent()
+
+        /**
+         * Closes the dialog the way its close button does. (`hass-more-info` without an
+         * entity also closes it, but leaves the camera in the page's URL, and the next
+         * reload would open it again.)
+         */
+        private val CLOSE_CAMERA_SCRIPT = """
+            (function () {
+              var c = window.__wakepanelCamera;
+              window.__wakepanelCamera = null;
+              if (!c || !c.open) return;
+              var ha = document.querySelector('home-assistant');
+              var dialog = ha && ha.shadowRoot && ha.shadowRoot.querySelector('ha-more-info-dialog');
+              if (dialog) dialog.dispatchEvent(new CustomEvent('close-dialog'));
             })();
         """.trimIndent()
 

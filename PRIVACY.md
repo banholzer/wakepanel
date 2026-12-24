@@ -26,6 +26,10 @@ WakePanel uses the camera to notice when someone is in the room. In detail:
   open and the audio is analysed in memory on the panel for "Hey Jarvis";
   only after the wake word is audio sent to Home Assistant, as after a tap.
   Android shows its microphone indicator meanwhile.
+- **Microphone for the dashboard page:** only while a camera popup from Home
+  Assistant is open and you tap its talk button, the page at your dashboard
+  address gets the microphone, to send your voice to that camera. WakePanel
+  itself does not record or store it.
 - **Settings** (dashboard URL, timeouts, a salted hash of the settings PIN,
   the MQTT and stream passwords encrypted with a key in the Android keystore) are stored
   locally in the app's private storage and are excluded from Android backups.

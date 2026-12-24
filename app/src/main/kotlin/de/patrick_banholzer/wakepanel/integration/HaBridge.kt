@@ -86,6 +86,7 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
                 kick.trySend(Unit)
             }
         }
+        scope.launch { app.hub.popup.collect { kick.trySend(Unit) } }
         scope.launch {
             val settings = app.settingsRepository.settings.filterNotNull()
             launch { settings.collect { presence.clearAfterMs = it.presenceClearSec * 1000L } }
@@ -229,6 +230,8 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             put(Keys.IDLE_TIMEOUT, s.idleTimeoutSec.toString())
             put(Keys.CAMERA_WAKE, DeviceStats.onOff(s.cameraWake))
             put(Keys.VOLUME, stats.volumePercent().toString())
+            put(Keys.POPUP, app.hub.popup.value?.entityId ?: Keys.POPUP_NONE)
+            put(Keys.POPUP_DURATION, s.popupDurationSec.toString())
         }
     }
 
@@ -265,6 +268,8 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             is PanelAction.IdleTimeout -> app.settingsRepository.update { it.copy(idleTimeoutSec = action.seconds) }
             is PanelAction.CameraWake -> app.settingsRepository.update { it.copy(cameraWake = action.on) }
             is PanelAction.Volume -> stats.setVolumePercent(action.percent)
+            is PanelAction.Popup -> action.entityId?.let { app.hub.openPopup(it) } ?: app.hub.closePopup()
+            is PanelAction.PopupDuration -> app.settingsRepository.update { it.copy(popupDurationSec = action.seconds) }
         }
     }
 
@@ -314,6 +319,8 @@ class HaBridge(private val app: WakePanelApp, private val scope: CoroutineScope)
             Keys.VOLUME to R.string.ha_volume,
             Keys.CAMERA to R.string.ha_camera,
             Keys.SCREEN_OFF to R.string.ha_screen_off,
+            Keys.POPUP to R.string.ha_popup,
+            Keys.POPUP_DURATION to R.string.ha_popup_duration,
         )
 
         /** Letters and digits only: it is a topic level and part of entity ids. */

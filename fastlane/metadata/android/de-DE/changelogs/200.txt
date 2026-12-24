@@ -1,0 +1,4 @@
+Kamera-Popup aus Home Assistant.
+- Eine Automation (Klingel, Bewegung) setzt die neue Entität „Popup“ auf eine Kamera: Das Panel wacht auf, zeigt sie über dem Dashboard und schließt sie wieder
+- Gegensprechen mit Kameras, die das in Home Assistant können (Dashboard über HTTPS nötig); Wake Words pausieren dabei
+- „Popup-Dauer“ legt fest, wie lange es bleibt

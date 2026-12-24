@@ -1,0 +1,4 @@
+Camera popup from Home Assistant.
+- An automation (doorbell, motion) sets the new "Popup" entity to a camera: the panel wakes and shows it over the dashboard, then closes it by itself
+- Talking back with cameras that support two-way audio in Home Assistant (needs the dashboard over HTTPS); wake words pause meanwhile
+- "Popup duration" sets how long it stays

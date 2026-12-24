@@ -157,6 +157,8 @@
     <string name="ha_idle_timeout">Display timeout</string>
     <string name="ha_camera_wake">Wake on motion</string>
     <string name="ha_volume">Volume</string>
+    <string name="ha_popup">Popup</string>
+    <string name="ha_popup_duration">Popup duration</string>
     <string name="camera_pictures">Camera pictures</string>
     <string name="camera_pictures_hint">Off by default. When on, camera pictures leave the panel: as a stream on the local network, or as a picture to Home Assistant. Android\'s camera indicator stays on meanwhile, and the event log shows who watches the stream.</string>
     <string name="camera_stream">Camera stream (MJPEG)</string>

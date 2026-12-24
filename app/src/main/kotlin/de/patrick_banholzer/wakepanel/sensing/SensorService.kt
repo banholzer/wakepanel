@@ -35,6 +35,7 @@ import de.patrick_banholzer.wakepanel.ui.KioskActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.FileDescriptor
 import java.io.PrintWriter
@@ -68,6 +69,9 @@ class SensorService : LifecycleService() {
 
         lifecycleScope.launch {
             app.settingsRepository.settings.filterNotNull().collect { configure(it) }
+        }
+        lifecycleScope.launch {
+            app.hub.popup.map { it?.microphone == true }.distinctUntilChanged().collect { voice?.pauseWakeWord(it) }
         }
         // Home Assistant: lives as long as the panel's service, so the panel's
         // availability there goes offline when the panel stops.
@@ -183,6 +187,7 @@ class SensorService : LifecycleService() {
                 goForeground()
             }
         }
+        voice?.pauseWakeWord(app.hub.popup.value?.microphone == true)
         voice?.setActiveWakeWords(s.activeWakeWords)
         voice?.setWakeWord(s.wakeWord)
         voice?.setRadioVoice(s.radioVoice)

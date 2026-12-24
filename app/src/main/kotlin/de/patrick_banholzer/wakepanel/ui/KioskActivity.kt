@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.webkit.PermissionRequest
 import android.graphics.drawable.GradientDrawable
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -40,6 +41,7 @@ import de.patrick_banholzer.wakepanel.WakePanelApp
 import de.patrick_banholzer.wakepanel.power.DisplayState
 import de.patrick_banholzer.wakepanel.power.EventSource
 import de.patrick_banholzer.wakepanel.power.PanelCommand
+import de.patrick_banholzer.wakepanel.power.Popup
 import de.patrick_banholzer.wakepanel.power.ScreenPower
 import de.patrick_banholzer.wakepanel.kiosk.AdminReceiver
 import de.patrick_banholzer.wakepanel.settings.ScreenOffMethod
@@ -92,6 +94,13 @@ class KioskActivity : ComponentActivity() {
         }
     }
 
+    /** The page's request for the microphone while Android asks the user. */
+    private var pendingMicRequest: PermissionRequest? = null
+    private val popupMicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingMicRequest?.let(::answerMicrophoneRequest)
+        pendingMicRequest = null
+    }
+
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             // Restart so the service runs as camera-type foreground service.
@@ -119,6 +128,8 @@ class KioskActivity : ComponentActivity() {
             this,
             onError = { showMessage(it); stopRefreshing() },
             onLoaded = { hideMessage(); stopRefreshing() },
+            onCamera = ::onCamera,
+            onMicrophoneRequest = ::onMicrophoneRequest,
         )
         // The web view sits in its own holder: it is replaced there when its renderer
         // dies, and SwipeRefreshLayout keeps a reference to its one child.
@@ -209,6 +220,12 @@ class KioskActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(app.updater.state, app.hub.displayState) { u, d -> u to d }
                     .collect { (u, d) -> renderUpdatePrompt(u, d) }
+            }
+        }
+        lifecycleScope.launch {
+            // Only while visible: the display is on first, then the camera connects.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.hub.popup.collect(::renderPopup)
             }
         }
         lifecycleScope.launch {
@@ -366,6 +383,50 @@ class KioskActivity : ComponentActivity() {
         // The answer stays a moment after it was spoken, then the dashboard is clear again.
         if (v.phase == VoicePhase.READY) voiceBubble.postDelayed(hideBubble, BUBBLE_AFTER_MS)
     }
+
+    /** The popup the web view was last told about. */
+    private var shownPopup: Popup? = null
+
+    private fun renderPopup(popup: Popup?) {
+        if (popup?.id == shownPopup?.id) return
+        shownPopup = popup
+        if (popup != null) web.openCamera(popup) else web.closeCamera()
+    }
+
+    private fun onCamera(id: Int, result: PanelWebView.CameraResult) {
+        val problem = when (result) {
+            PanelWebView.CameraResult.OPENED -> return
+            PanelWebView.CameraResult.CLOSED -> null
+            PanelWebView.CameraResult.NO_PAGE -> "the page is not a connected Home Assistant"
+            PanelWebView.CameraResult.NO_ENTITY -> "Home Assistant has no such entity"
+        }
+        problem?.let { app.hub.log(EventSource.SYSTEM, "popup: cannot show the camera, $it") }
+        app.hub.closePopup(id)
+    }
+
+    /** The talk button in the camera dialog. Without a popup the page never gets the microphone. */
+    private fun onMicrophoneRequest(request: PermissionRequest) {
+        if (app.hub.popup.value != null && !hasMicPermission()) {
+            pendingMicRequest?.deny()
+            pendingMicRequest = request
+            popupMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            answerMicrophoneRequest(request)
+        }
+    }
+
+    private fun answerMicrophoneRequest(request: PermissionRequest) {
+        if (app.hub.popup.value == null || !hasMicPermission()) {
+            app.hub.log(EventSource.SYSTEM, "popup: microphone refused")
+            request.deny()
+            return
+        }
+        app.hub.onPopupMicrophone()
+        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+    }
+
+    private fun hasMicPermission() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun voiceError(code: String): String = when (code) {
         "offline" -> getString(R.string.voice_offline)

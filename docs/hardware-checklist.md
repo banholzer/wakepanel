@@ -37,6 +37,10 @@ cameras. These points depend on real hardware and are the next steps
     (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`), panel back in front afterwards
     ("Display over other apps"), also with the display really off via device
     admin `lockNow`. Wireless debugging deploy from the build machine.
+12. **Camera popup with a real camera** (docs/home-assistant.md): live picture
+    over WebRTC after waking from a long dark phase, the talk button over HTTPS,
+    echo and volume while talking, and the wake word working again afterwards.
+    Only checked with a mock page so far.
 
 ## Device report template
 

@@ -94,6 +94,13 @@ class PanelHub(
         onChange = ::onStateChange,
     )
 
+    private val popups = PopupController(clockMs = { SystemClock.elapsedRealtime() }, onChange = ::onPopupChange)
+
+    private val _popup = MutableStateFlow<Popup?>(null)
+
+    /** The camera Home Assistant asked to show, while it is shown. */
+    val popup: StateFlow<Popup?> = _popup.asStateFlow()
+
     private val settings: PanelSettings get() = settingsRepository.current
 
     init {
@@ -103,6 +110,7 @@ class PanelHub(
         scope.launch {
             while (true) {
                 delay(TICK_MS)
+                popups.tick()
                 controller.tick()
                 _diagnostics.update { it.copy(idleRemainingMs = controller.remainingMs()) }
             }
@@ -133,10 +141,12 @@ class PanelHub(
             wakeOnLightOn = s.lightOnWakes,
             lightOffAction = s.lightOffAction,
         )
+        popups.durationMs = s.popupDurationSec * 1000L
         _diagnostics.update { it.copy(effectiveScreenOff = screenPower.effectiveMethod(s.screenOffMethod)) }
     }
 
     fun onUserActivity() {
+        popups.activity()
         controller.userActivity()
         _events.tryEmit(HubEvent(EventSource.TOUCH, null))
     }
@@ -152,6 +162,31 @@ class PanelHub(
 
     fun command(target: DisplayState) {
         scope.launch(Dispatchers.Main) { controller.command(target) }
+    }
+
+    /** Wakes the display and shows [entityId] (a camera) over the dashboard. From any thread. */
+    fun openPopup(entityId: String) {
+        scope.launch(Dispatchers.Main) {
+            popups.open(entityId)
+            controller.command(DisplayState.AWAKE)
+        }
+    }
+
+    /** Closes the popup; with [id] only if it is still that one. From any thread. */
+    fun closePopup(id: Int? = null) {
+        scope.launch(Dispatchers.Main) { popups.close(id) }
+    }
+
+    /** The page is about to get the microphone for the open popup. Main thread. */
+    fun onPopupMicrophone() {
+        log(EventSource.SYSTEM, "popup: microphone for the page")
+        popups.microphone()
+    }
+
+    private fun onPopupChange(popup: Popup?) {
+        if (popup?.id != _popup.value?.id) log(EventSource.SYSTEM, popup?.let { "popup: ${it.entityId}" } ?: "popup: closed")
+        _popup.value = popup
+        controller.hold = popup != null
     }
 
     /** Called from the analysis thread with every analysed frame. */
@@ -182,6 +217,7 @@ class PanelHub(
         lastDisplayChangeNanos = SystemClock.elapsedRealtimeNanos()
         log(EventSource.SYSTEM, "display $state ($reason)")
         _displayState.value = state
+        if (state == DisplayState.ASLEEP) popups.close()
         when {
             reason == Reason.EXTERNAL -> Unit // the system already did it
             state == DisplayState.ASLEEP -> {
@@ -200,6 +236,7 @@ class PanelHub(
             appendLine("display=${_displayState.value} interactive=${screenPower.isInteractive}")
             appendLine("screenOff=${d.effectiveScreenOff} admin=${screenPower.isAdminActive()} owner=${screenPower.isDeviceOwner()}")
             appendLine("idleRemainingMs=${controller.remainingMs()}")
+            appendLine("popup=${_popup.value}")
             appendLine("source=${d.sourceInfo} frames=${d.framesAnalysed} fps=${"%.1f".format(d.measuredFps)} lux=${d.lux} exposure=${d.exposure}")
             if (a != null) {
                 appendLine(

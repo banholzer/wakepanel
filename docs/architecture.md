@@ -46,13 +46,14 @@
 | `WakePanelApp` | Holds the singletons (settings, hub, kiosk policy) |
 | `settings/SettingsRepository` | DataStore-backed `PanelSettings` |
 | `power/WakeController` | Pure state machine AWAKE/ASLEEP: idle timer, detections, touch, external screen events |
+| `power/PopupController` | Pure state machine for the camera popup: which camera, how long; the idle timer is held meanwhile |
 | `power/PanelHub` | Wires inputs to the controller on the main thread; exposes `displayState` and `diagnostics`; `dump()` for dumpsys |
 | `power/ScreenPower` | Real screen off (`DevicePolicyManager.lockNow`) and on (wake lock with `ACQUIRE_CAUSES_WAKEUP`) |
 | `sensing/SensorService` | Foreground service (type camera) holding the detection pipeline and a partial wake lock while the screen is off |
 | `sensing/CameraFrameSource` | CameraX `ImageAnalysis`, lowest AE fps range, ~320×240, exposure metadata via Camera2 interop |
 | `kiosk/KioskPolicy` | Lock task, device-owner policies, home-screen alias, suspend on exit |
 | `ui/KioskActivity` | Full-screen web view, dim overlay, swallows the waking touch, corner gesture, pull to refresh |
-| `ui/PanelWebView` | Web view setup (storage, retry, renderer recovery, text zoom fixed at 100 %), touch bridge that tells pull to refresh whether the page takes a downward drag |
+| `ui/PanelWebView` | Web view setup (storage, retry, renderer recovery, text zoom fixed at 100 %), touch bridge that tells pull to refresh whether the page takes a downward drag; opens and closes Home Assistant's camera dialog; microphone for the dashboard's origin only |
 | `ui/SettingsActivity` | PIN gate, settings, live calibration view |
 | `integration/HaBridge` | Home Assistant over MQTT, run by `SensorService`: discovery, states once a second when changed, commands; reconnects with backoff, last will for availability |
 | `integration/mqtt/MqttSession` | Small MQTT 3.1.1 client (QoS 0, last will, TLS, keep-alive) on a socket; `MqttCodec` is the pure packet format |

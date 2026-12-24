@@ -19,6 +19,10 @@ sealed interface PanelAction {
     data class IdleTimeout(val seconds: Int) : PanelAction
     data class CameraWake(val on: Boolean) : PanelAction
     data class Volume(val percent: Int) : PanelAction
+
+    /** Show this camera over the dashboard; null closes the popup. */
+    data class Popup(val entityId: String?) : PanelAction
+    data class PopupDuration(val seconds: Int) : PanelAction
 }
 
 object Commands {
@@ -33,9 +37,18 @@ object Commands {
             Keys.IDLE_TIMEOUT -> number(p)?.takeIf { it in 0..86_400 }?.let { PanelAction.IdleTimeout(it) }
             Keys.CAMERA_WAKE -> onOff(p)?.let { PanelAction.CameraWake(it) }
             Keys.VOLUME -> number(p)?.let { PanelAction.Volume(it.coerceIn(0, 100)) }
+            Keys.POPUP -> when {
+                p.isEmpty() || p == Keys.POPUP_NONE -> PanelAction.Popup(null)
+                CAMERA_ENTITY.matches(p) -> PanelAction.Popup(p)
+                else -> null
+            }
+            Keys.POPUP_DURATION -> number(p)?.takeIf { it in Keys.POPUP_SECONDS }?.let { PanelAction.PopupDuration(it) }
             else -> null
         }
     }
+
+    /** Strict: the id ends up in a script for the dashboard page. */
+    private val CAMERA_ENTITY = Regex("camera\\.[a-z0-9_]+")
 
     private fun onOff(p: String): Boolean? = when (p) {
         "ON" -> true

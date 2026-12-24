@@ -98,5 +98,14 @@ tools/release.sh pin|prepare|build|sign|verify|publish   # releases, docs/releas
   `wake_word_id` only with wake word audio: aioesphomeapi treats an id as
   "audio before the wake word follows". Socket writes go through each
   session's queue (the button calls from the main thread).
+- Camera popup: Home Assistant's own more-info dialog, opened with its
+  `hass-more-info` event and closed with `close-dialog` on the dialog element.
+  `hass-more-info` with `entityId: null` leaves `more-info-entity-id` in the
+  URL, and the next reload opens the camera again. These are frontend
+  internals: re-check them when the popup stops working after an HA update.
+- `tools/panel.sh cmd` applies settings after commands: `--es method
+  DEVICE_ADMIN --es display off` in one call still uses the old method.
+- The emulator may exit while loading its `default_boot` snapshot: start it
+  with `-no-snapshot`.
 - The emulator's idle timeout may be left at a few seconds by earlier tests:
   a dialog disappears with the display. `tools/panel.sh cmd --ei idle 300`.

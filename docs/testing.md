@@ -24,7 +24,8 @@ moving objects, and the tablet's own screen light.
 ```
 
 `WakeControllerTest` (idle, touch, motion, light rules, external screen
-events), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
+events, the hold while a popup is open), `PopupControllerTest` (duration,
+touch, replacing, talking; which origin may get the microphone), `SmallLogicTest` (corner gesture, PIN, URL, settings mapping),
 `WakeWordTest` (the audio frontend against the C original, value for value,
 on 2.5 s of test audio; the detection rule; the audio kept before a wake
 word; the made-up MAC; a model for every offered wake word), `RadioVoiceTest` (the radio voice keeps the voice band, saturates
@@ -208,6 +209,23 @@ streamed answer → "finished" 0.6 s after its last chunk; announcements MP3
 machine (10.0.2.2) played and finished, a missing URL reported as failed;
 "forget pairing" (`--es voicecmd forget`) → provisionable again, and the
 zeroconf TXT record follows (`api_encryption_supported` ↔ `api_encryption`).
+
+Camera popup, checked 2026-12-24 with `tools/mock-dashboard/camera.html`, a
+stand-in for Home Assistant's dialog (load it from `127.0.0.1`, which counts as
+a secure context; its title, in `chrome://inspect` or the WebView's `/json`,
+carries the state): `--es popup camera.door` wakes from dimmed and from really
+off, outlasts the idle timeout and closes after `--ei popupsec`; another camera
+replaces it; `none`, the dialog's close button and display off close it; an
+unknown entity and a page that is not Home Assistant end after 15 s with a
+reason in the event log; asked for during a page load it opens afterwards. The
+microphone is refused without a popup and granted with one; with
+`tools/esphome-check` connected, `dumpsys audio` shows the wake word's recorder
+gone while the page has the microphone and back after the popup. Over MQTT:
+both entities, and `light.kitchen` or an id with script in it ignored.
+On the Galaxy Tab S6 Lite with the real Home Assistant (2026.12.3) the same
+day: from a dark display its own camera dialog opened over the dashboard and
+closed after 60 s, with the MQTT camera (stills) and with an MJPEG camera
+(moving). Not checked: WebRTC cameras and talking.
 
 Text size: with `adb shell settings put system font_scale 1.3` the Home
 Assistant login page looks the same as at 1.0 (before the fix the text grew

@@ -41,7 +41,8 @@ ambient light sensor. No motion sensor, no cloud, no extra hardware.
 - **Home Assistant over MQTT** (optional): the panel appears as a device with
   presence, room light, illuminance, battery, display (on/off, brightness) and
   diagnostics, and can be controlled from automations (display, reload,
-  dashboard URL, timeout, volume). Optional camera pictures: a password-protected
+  dashboard URL, timeout, volume). A doorbell or motion can **show a camera over
+  the dashboard**, with two-way audio where Home Assistant offers it. Optional camera pictures: a password-protected
   MJPEG stream and snapshot, and a picture on motion. Optional voice
   assistant: the panel as an Assist satellite, added to Home Assistant like an
   ESPHome voice device and encrypted (tap to talk or say a wake word: Hey
