@@ -43,8 +43,8 @@ android {
         applicationId = "de.patrick_banholzer.wakepanel"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 200
+        versionName = "0.2.0"
         buildConfigField("boolean", "DEV_UPDATES", devUpdates.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // LiteRT (wake word) ships native code; 32-bit x86 has no wall tablets worth the 6 MB.
